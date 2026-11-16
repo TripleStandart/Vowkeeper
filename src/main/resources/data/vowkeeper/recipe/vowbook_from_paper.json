@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PPP",
+    " N "
+  ],
+  "key": {
+    "P": "minecraft:paper",
+    "N": "minecraft:gold_nugget"
+  },
+  "result": {
+    "id": "vowkeeper:vowbook",
+    "count": 1
+  }
+}

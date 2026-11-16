@@ -1,0 +1,15 @@
+# Gradle and IDE output
+build/
+.gradle/
+run/
+out/
+bin/
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# made by tools/l10n/extract.py and build.py (regenerate any time)
+tools/l10n/en.json
+tools/l10n/missing.txt
+__pycache__/

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "vowkeeper",
+  "version": "${version}",
+  "name": "Vowkeeper",
+  "description": "Your Super Productivity tasks and habits, judged in Minecraft. Keep your vows for Favor, Loot Caches and Boons; break them and the Collector comes for your ores. Read-only toward Super Productivity.",
+  "authors": ["Taskbound project"],
+  "icon": "assets/vowkeeper/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["net.vowkeeper.Vowkeeper"],
+    "client": ["net.vowkeeper.client.VowkeeperClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.19.5",
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}

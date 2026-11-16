@@ -1,0 +1,17 @@
+{
+  "item.vowkeeper.vowbook": "Schwurbuch",
+  "block.vowkeeper.vow_altar": "Schwuraltar",
+  "item.vowkeeper.potato_timer": "Kartoffel-Timer",
+  "item.vowkeeper.flow_glass": "Flow-Glas",
+  "key.vowkeeper.open": "Schwurbuch öffnen",
+  "key.category.vowkeeper.vowkeeper": "Vowkeeper",
+  "key.vowkeeper.break": "Angebotene Pause machen",
+  "key.vowkeeper.skip_break": "Pause: jetzt nicht",
+  "tooltip.vowkeeper.vowbook": "Deine Schwüre, Belohnungen und Verluste. Benutze es oder drück K.",
+  "tooltip.vowkeeper.potato_timer": "Fokus-Sitzungen mit Pausen. Jede geschaffte Sitzung zahlt Gunst.",
+  "tooltip.vowkeeper.flow_glass": "Reihe Aufgaben auf und erledige sie nacheinander. Gute Schätzungen zahlen extra.",
+  "entity.vowkeeper.collectors_hound": "Hund des Eintreibers",
+  "item.vowkeeper.diligent": "%s des Fleißes",
+  "lore.vowkeeper.earned_by": "Verdient durch: %s",
+  "lore.vowkeeper.earned_by_vows": "Verdient durch: gehaltene Schwüre"
+}

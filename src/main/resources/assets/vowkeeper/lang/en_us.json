@@ -1,0 +1,17 @@
+{
+  "item.vowkeeper.vowbook": "Vowbook",
+  "block.vowkeeper.vow_altar": "Vow Altar",
+  "key.vowkeeper.open": "Open Vowbook",
+  "key.category.vowkeeper.vowkeeper": "Vowkeeper",
+  "item.vowkeeper.potato_timer": "Potato Timer",
+  "key.vowkeeper.break": "Take the offered break",
+  "key.vowkeeper.skip_break": "Break: not now",
+  "item.vowkeeper.flow_glass": "Flow Glass",
+  "tooltip.vowkeeper.vowbook": "Your vows, rewards and losses. Use it, or press K.",
+  "tooltip.vowkeeper.potato_timer": "Focus sessions with breaks. Every finished session pays Favor.",
+  "tooltip.vowkeeper.flow_glass": "Line up tasks and do them in a row. Good estimates pay extra.",
+  "entity.vowkeeper.collectors_hound": "The Collector's Hound",
+  "item.vowkeeper.diligent": "Diligent %s",
+  "lore.vowkeeper.earned_by": "Earned by: %s",
+  "lore.vowkeeper.earned_by_vows": "Earned by: keeping your vows"
+}

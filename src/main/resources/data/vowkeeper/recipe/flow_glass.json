@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "IGI",
+    " S ",
+    "IGI"
+  ],
+  "key": {
+    "I": "minecraft:stick",
+    "G": "minecraft:glass",
+    "S": "minecraft:sand"
+  },
+  "result": {
+    "id": "vowkeeper:flow_glass",
+    "count": 1
+  }
+}
