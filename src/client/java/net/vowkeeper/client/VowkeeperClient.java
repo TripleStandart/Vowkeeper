@@ -89,9 +89,7 @@ public class VowkeeperClient implements ClientModInitializer {
 			.executes(c -> { Minecraft.getInstance().execute(VowkeeperClient::open); return 1; })
 			.then(ClientCommands.literal("sync").executes(c -> { ClientState.syncSoon(); c.getSource().sendFeedback(msg("Reading Super Productivity...")); return 1; }))
 			.then(ClientCommands.literal("token").then(ClientCommands.argument("token", StringArgumentType.greedyString()).executes(c -> {
-				ClientConfig cfg = ClientConfig.get();
-				cfg.token = StringArgumentType.getString(c, "token").replaceAll("\\s+", "");
-				cfg.save();
+				TokenStore.set(StringArgumentType.getString(c, "token"));
 				ClientState.syncSoon();
 				c.getSource().sendFeedback(msg("Token saved (only on this PC). Reading Super Productivity..."));
 				return 1;

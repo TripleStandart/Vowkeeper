@@ -1,4 +1,4 @@
-# Vowkeeper 1.7.0: Taskbound for Minecraft Java 26.3 (Fabric)
+# Vowkeeper 1.7.1: Taskbound for Minecraft Java 26.3 (Fabric)
 
 Your Super Productivity tasks and habits are your **vows**. Keep them and you earn Favor, Loot Caches and Boons. Break a graded one and the **Collector** takes a share of the ores and ingots you carry. Vowkeeper only ever *reads* from Super Productivity.
 
@@ -9,6 +9,11 @@ Sister mods: **Taskbound** (Vintage Story) and **Oathbound** (Luanti / Minecloni
 Ready-made jars are on the repository's **Releases** page (on GitHub: the repository's main page, "Releases" on the right). Each release says which Minecraft, Fabric Loader and Fabric API versions it needs. You only need to build it yourself if you want to change the code (see GETTING_STARTED.md).
 
 Every push to `main` is built and tested by GitHub Actions (`.github/workflows/build.yml`). When `mod_version` in `gradle.properties` changes, a release `vX.Y.Z` is published automatically with the jar, using that version's "What's new" section below as its notes.
+
+## What's new in 1.7.1
+
+- **A pasted token per computer.** A token pasted in the Vowbook (Setup > Paste token) or with `/vow token` is now kept in `config/vowkeeper-tokens.json`, one entry per computer name. A game folder synced between computers (Syncthing and the like) keeps each computer's own token; nothing has to be excluded. A token pasted with an older version moves there on first start, for the computer it starts on.
+- Where Vowkeeper looks for the token, in this order: the token pasted for this computer; the environment variable `SP_LOCAL_REST_TOKEN`; Super Productivity's own token file (Windows `%APPDATA%\superProductivity\local-rest-api-token`, Linux `~/.config/superProductivity/`, macOS `~/Library/Application Support/superProductivity/`, Flatpak and Snap folders). That last one lies outside the game folder, so it is never synced with it.
 
 ## What's new in 1.7.0
 

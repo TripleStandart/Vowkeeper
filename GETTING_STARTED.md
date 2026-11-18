@@ -84,7 +84,8 @@ The steps 1 to 6 below are only needed if you want to build Vowkeeper yourself (
 
 ## Settings files
 
-- `config\vowkeeper-client.json`: SP address, pasted token, volume, quick reveals, particles, screen effects, HUD position. Most of these can also be changed in the Vowbook under Settings.
+- `config\vowkeeper-tokens.json`: a token you pasted, one per computer name, so syncing the game folder between computers is safe.
+- `config\vowkeeper-client.json`: SP address, volume, quick reveals, particles, screen effects, HUD position. Most of these can also be changed in the Vowbook under Settings.
 - `config\vowkeeper-server.json`: the rules. Punishments, the Collector, vault hours, harsh mode, grace minutes, day-rollover hour, daily Favor cap, the Collector's Hound, your grade tag names, and the tag names that mark lists and notes (`noteTags`).
 - `saves\<world>\vowkeeper\<your-uuid>.json`: your ledger. Back it up if you care about it.
 

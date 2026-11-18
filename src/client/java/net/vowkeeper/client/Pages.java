@@ -1061,14 +1061,14 @@ final class Pages {
 			String clip = Minecraft.getInstance().keyboardHandler.getClipboard();
 			String t = clip == null ? "" : clip.replaceAll("\\s+", "");
 			if (t.length() < 8 || t.length() > 200) { Hud.toast("The clipboard doesn't hold a token. Copy it in SP first.", RED, "minecraft:barrier"); return; }
-			cfg.token = t;
-			cfg.save();
+			TokenStore.set(t);
 			ClientState.syncSoon();
 			Hud.toast("Token saved. Reading Super Productivity...", GREEN, "minecraft:tripwire_hook");
 		}, "In Super Productivity: Settings > Misc > Local REST API, copy the token, then click here.",
-			"Usually not needed: Vowkeeper finds the token by itself on this PC.") + 4;
-		if (!cfg.token.isEmpty()) bx += ui.buttonAuto(g, bx, y, "Forget pasted token", true, () -> { cfg.token = ""; cfg.save(); ClientState.syncSoon(); },
-			"Go back to finding the token automatically") + 4;
+			"Usually not needed: Vowkeeper finds the token by itself on this PC.",
+			"A pasted token is kept for this computer only (" + TokenStore.device() + "), so a game folder synced between computers keeps each computer's own token.") + 4;
+		if (!TokenStore.get().isEmpty()) bx += ui.buttonAuto(g, bx, y, "Forget pasted token", true, () -> { TokenStore.clear(); ClientState.syncSoon(); },
+			"Go back to finding the token automatically", "Only on this computer; tokens pasted on other computers stay.") + 4;
 		bx += ui.buttonAuto(g, bx, y, "Read now", true, ClientState::syncSoon, "Read Super Productivity right away") + 4;
 		ui.buttonAuto(g, bx, y, "Run check", true, () -> VowkeeperClient.runCheck(r -> s.checkResult = r),
 			"Answers the open questions about SP and saves vowkeeper-check.txt in your game folder (never prints task titles).");

@@ -9,7 +9,7 @@ import java.nio.file.Path;
 
 /** config/vowkeeper-client.json: the SP connection and how Vowkeeper looks and sounds. Never sent to the server. */
 public class ClientConfig {
-	/** pasted token (empty = find it automatically) */
+	/** no longer used: pasted tokens are kept per computer in vowkeeper-tokens.json (an old one here is moved there) */
 	public String token = "";
 	public String spUrl = "http://127.0.0.1:3876";
 	public int pollSeconds = 60;

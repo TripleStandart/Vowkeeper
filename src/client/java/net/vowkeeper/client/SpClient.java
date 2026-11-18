@@ -57,8 +57,8 @@ public final class SpClient {
 	}
 
 	public static String resolveToken() {
-		String saved = ClientConfig.get().token == null ? "" : ClientConfig.get().token.trim();
-		if (!saved.isEmpty()) { tokenSource = "pasted in Vowkeeper"; return saved; }
+		String saved = TokenStore.get();
+		if (!saved.isEmpty()) { tokenSource = "pasted for this computer (" + TokenStore.device() + ")"; return saved; }
 		String env = System.getenv("SP_LOCAL_REST_TOKEN");
 		if (env != null && !env.isBlank()) { tokenSource = "SP_LOCAL_REST_TOKEN"; return env.trim(); }
 		for (Path p : candidatePaths()) {
