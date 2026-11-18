@@ -74,6 +74,9 @@ public final class ClientState {
 
 	public static Ledger ledger() { return view == null ? null : view.ledger; }
 
+	/** the player uses Vowkeeper's own list (the server judges it; Super Productivity isn't read) */
+	public static boolean own() { return view != null && "own".equals(view.source); }
+
 	public static boolean linked() { return view != null && view.ledger != null && view.ledger.created > 0; }
 
 	public static void onState(byte[] gz) {
@@ -136,7 +139,12 @@ public final class ClientState {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player == null || mc.getConnection() == null) return;
 		if (!ClientPlayNetworking.canSend(Net.SnapChunk.TYPE)) return; // server without Vowkeeper
-		if (!helloSent) { helloSent = true; action("hello"); }
+		if (!helloSent) {
+			helloSent = true;
+			action("zone", java.time.ZoneId.systemDefault().getId(), 0);
+			action("hello");
+		}
+		if (own()) { SpClient.error = null; return; } // the own list needs no Super Productivity
 		long t = System.currentTimeMillis();
 		if (t < nextPoll || SpClient.busy) return;
 		// during a Task Flow SP is read more often, so a finished task is noticed quickly

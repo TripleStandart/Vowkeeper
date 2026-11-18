@@ -39,6 +39,8 @@ public class Config {
 	public int pomoReward = 8;
 	/** Task Flow: a session in a flow pays this much more (percent) than a plain Potato Timer session */
 	public int flowBonusPct = 25;
+	/** Vowkeeper's own list: minutes a vow must exist before it can be ticked off (0 = no wait) */
+	public int vowSettleMinutes = 10;
 	/** Task Flow: Favor for an estimate that was spot on (a close one pays about half; a wrong one costs nothing) */
 	public int estBonus = 5;
 	/** Task Flow: Favor per task when every task of the flow is finished */

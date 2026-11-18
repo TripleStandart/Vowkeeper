@@ -188,6 +188,7 @@ public final class EngineChecks {
 		potatoChecks();
 		flowChecks();
 		l10nChecks();
+		ownVowChecks();
 		wellnessChecks();
 		subtaskChecks();
 		habitSameDayChecks();
@@ -693,6 +694,84 @@ public final class EngineChecks {
 		String flow = L10n.tr(de, "Took 24 min of focus, planned 25 min. Spot on: +5 Favor.");
 		check(flow.startsWith("24 Min. Fokus gebraucht, 25 Min. geplant"), "Task Flow rating: " + flow);
 		check("in 3T 4h".equals(L10n.tr(de, "in 3d 4h")) && "3T 4h überfällig".equals(L10n.tr(de, "3d 4h overdue")), "countdowns");
+	}
+
+	/** Vowkeeper's own list: made in the game, judged by the same engine */
+	static void ownVowChecks() {
+		TestApi api = new TestApi();
+		long M = 60000L, H = 60 * M, D = 24 * H;
+		long t = at(2026, 11, 2, 10);
+		OwnVows own = new OwnVows();
+		String[] id = new String[1];
+		check(own.make("", null, 3, 0, null, null, false, t, id) != null, "a vow needs a name");
+		check(own.make("Report", null, 4, 60, t - M, null, false, t, id) != null, "a deadline must be in the future");
+		check(own.make("Report", null, 4, 60, t + 3 * D, null, false, t, id) == null && id[0] != null, "a vow is made");
+		String rep = id[0];
+		check(own.make("Draft", rep, 2, 20, null, null, false, t, id) == null && "Draft".equals(own.vow(id[0]).title) && rep.equals(own.vow(id[0]).parent), "a subtask is made");
+		String draft = id[0];
+		check(own.done(rep, true, t + 5 * M, 10) != null, "a fresh vow can't be ticked off (it settles 10 minutes)");
+		check(own.done(rep, true, t + 5 * M, 0) == null && own.done(rep, false, t + 5 * M, 0) == null, "with no settle time it can (and be un-ticked)");
+		check(own.delete(draft, t + M) == null && own.vow(draft) == null, "a vow without a near deadline can be deleted");
+		check(own.edit(rep, "Report", 60, t + 4 * D, null, false, t + M) == null && own.vow(rep).deadline == t + 4 * D, "a deadline can be moved while it's far");
+		long late = t + 4 * D - 10 * H;
+		check(own.edit(rep, "Report", 60, t + 5 * D, null, false, late) != null, "in its last day a deadline can't be moved later");
+		check(own.edit(rep, "Report", 60, null, null, false, late) != null && own.delete(rep, late) != null, "in its last day it can't be removed or deleted");
+		check(own.edit(rep, "Report", 60, t + 4 * D - 5 * H, null, false, late) == null, "it can be moved earlier");
+
+		// judged like Super Productivity's tasks
+		Ledger L = new Ledger();
+		Snapshot.Opts o = opts0();
+		o.recs = L.tasks;
+		o.grades = L.grades;
+		o.graceMin = 0;
+		own.make("Gym", null, 0, 0, null, null, false, t, id);
+		String gymTask = id[0];
+		own.make("Shopping list", null, 0, 0, null, null, true, t, id);
+		String list = id[0];
+		L.grades.put(rep, 4);
+		SpData d = own.toSpData(ZONE.getId(), t, List.of("note"));
+		Engine.process(L, Snapshot.build(d, o, t + M), t + M, api);
+		Snapshot s = Snapshot.build(d, o, t + M);
+		Snapshot.STask sRep = null, sList = null;
+		for (Snapshot.STask x : s.tasks) { if (x.id.equals(rep)) sRep = x; if (x.id.equals(list)) sList = x; }
+		check(sRep != null && sRep.deadline != null && sRep.explicit, "a deadline set in the game binds by itself");
+		check(sList != null && sList.note, "a vow marked as a list is a note");
+		check(sRep.est == 60 * M, "its estimate counts");
+		long t2 = t + 30 * M;
+		own.done(rep, true, t2, 10);
+		d = own.toSpData(ZONE.getId(), t2, List.of("note"));
+		int fav = L.favor;
+		List<Event> ev = Engine.process(L, Snapshot.build(d, o, t2), t2, api);
+		check(doneEvents(ev, rep) == 1 && L.favor > fav, "ticking it off in the game pays");
+		// a missed deadline
+		own.make("Taxes", null, 2, 30, t + 2 * D, null, false, t2, id);
+		String tax = id[0];
+		L.grades.put(tax, 2);
+		Engine.process(L, Snapshot.build(own.toSpData(ZONE.getId(), t2, null), o, t2 + M), t2 + M, api);
+		long after = t + 2 * D + H;
+		ev = Engine.process(L, Snapshot.build(own.toSpData(ZONE.getId(), after, null), o, after), after, api);
+		Event miss = find(ev, "miss");
+		check(miss != null && tax.equals(miss.task) && L.debt > 0, "a missed deadline costs Debt");
+		check(own.kinds().get(gymTask).equals("free") && own.kinds().get(list).equals("note"), "no deadline = decided as free; a list = note");
+
+		// routines: grade and schedule go through the same habit rules
+		own.makeRoutine("Read", 3, "week", 3, 2, null, t, id);
+		OwnVows.Routine read = own.routine(id[0]);
+		check(own.makeRoutine("Run", 0, "daily", 1, 2, null, t, id) != null, "a routine needs a difficulty");
+		check(own.makeRoutine("Run", 3, "daily", 1, 2, new boolean[7], t, id) != null, "a daily routine needs a weekday");
+		check(OwnVows.bracket(read).equals(" (medium, 3/week)"), "the routine's bracket");
+		Grading.HabitSpec hs = Grading.parseHabitTitle(read.title + OwnVows.bracket(read));
+		check(hs.grade == 3 && "week".equals(hs.period) && hs.n == 3 && hs.clean.equals("Read"), "the engine reads it back");
+		String day = Days.dayKey(after, 0, ZONE);
+		own.logRoutine(read.id, day, true);
+		SpData rd = own.toSpData(ZONE.getId(), after, null);
+		SpData.Counter c = null;
+		for (SpData.Counter x : rd.counters) if (x.id.equals(read.id)) c = x;
+		check(c != null && c.values.getOrDefault(day, 0.0) >= c.target, "a logged day reaches the target");
+		own.logRoutine(read.id, day, false);
+		check(own.toSpData(ZONE.getId(), after, null).counters.get(0).values.isEmpty(), "un-logging removes it");
+		own.makeRoutine("Water", 1, "days", 1, 14, null, t, id);
+		check(OwnVows.bracket(own.routine(id[0])).equals(" (trivial, every 14 days)") && Grading.parseHabitTitle("Water (trivial, every 14 days)").every == 14, "once every two weeks");
 	}
 
 	static void potatoChecks() {

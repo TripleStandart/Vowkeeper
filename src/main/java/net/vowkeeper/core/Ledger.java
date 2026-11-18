@@ -87,6 +87,9 @@ public class Ledger {
 	/** estimates made in the Vowbook for tasks that have none in SP (task id -> minutes); only used by the Task Flow */
 	public Map<String, Integer> est = new HashMap<>();
 
+	/** Vowkeeper's own to-do list (used when prefs.source is "own") */
+	public OwnVows own = new OwnVows();
+
 	public static class Pomo {
 		public int workMin = 25, shortMin = 5, longMin = 15, planned = 4;
 		/** lock the player out of playing during sessions (chosen when the flow starts) */
@@ -241,12 +244,19 @@ public class Ledger {
 		public String parentMode = "ask";
 		/** the language the player's client shows: "en" or "de" (chat lines are sent in it) */
 		public String lang = "en";
+		/** where vows come from: "sp" (Super Productivity) or "own" (Vowkeeper's own list, made in the game) */
+		public String source = "sp";
+		/** the player's time zone (own list: days roll over at their midnight); null = the server's */
+		public String zone;
 	}
 
 	/** Fill in anything missing from older saves (Gson leaves absent fields at their defaults or null). */
 	public Ledger upgrade() {
 		if (tasks == null) tasks = new HashMap<>();
 		if (est == null) est = new HashMap<>();
+		if (own == null) own = new OwnVows();
+		if (own.vows == null) own.vows = new java.util.ArrayList<>();
+		if (own.routines == null) own.routines = new java.util.ArrayList<>();
 		if (habits == null) habits = new HashMap<>();
 		if (picks == null) picks = new ArrayList<>();
 		if (boons == null) boons = new ArrayList<>();
@@ -264,6 +274,7 @@ public class Ledger {
 		if (moments == null) moments = new ArrayList<>();
 		if (warned == null) warned = new HashMap<>();
 		if (prefs == null) prefs = new Prefs();
+		if (prefs.source == null) prefs.source = "sp";
 		if (pomo == null) pomo = new Pomo();
 		if (well == null) well = new Well();
 		for (TaskRec t : tasks.values()) {

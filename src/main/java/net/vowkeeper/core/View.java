@@ -19,6 +19,10 @@ public class View {
 	public String zone;
 	public String today, tomorrow;
 	public long spFetched;
+	/** where vows come from: "sp" or "own" (Vowkeeper's own list) */
+	public String source = "sp";
+	/** own list: minutes a new vow needs before it can be ticked off */
+	public int vowSettleMinutes;
 	public boolean punishments, collector;
 	public int vaultHours;
 	public int restLeft;
@@ -106,6 +110,8 @@ public class View {
 		View v = new View();
 		v.ledger = L;
 		v.now = now;
+		v.source = L.prefs == null || L.prefs.source == null ? "sp" : L.prefs.source;
+		v.vowSettleMinutes = cfg.vowSettleMinutes;
 		v.zone = opts.zone.getId();
 		v.today = Days.dayKey(now, opts.rollover, opts.zone);
 		v.tomorrow = Days.addDays(v.today, 1);

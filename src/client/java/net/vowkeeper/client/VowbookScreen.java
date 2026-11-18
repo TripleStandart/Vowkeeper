@@ -138,12 +138,14 @@ public class VowbookScreen extends Screen {
 		g.text("VOWBOOK", px + 10, y, GOLD);
 		String status;
 		int sc;
-		if (SpClient.error != null) { status = "SP: " + SpClient.error; sc = RED; }
+		if (ClientState.own()) { status = "Your own list"; sc = FAINT; }
+		else if (SpClient.error != null) { status = "SP: " + SpClient.error; sc = RED; }
 		else if (SpClient.lastOk > 0) { status = "SP read " + Days.span(System.currentTimeMillis() - SpClient.lastOk) + " ago"; sc = FAINT; }
 		else { status = "Reading Super Productivity..."; sc = DIM; }
 		String st = g.fit(status, pw - 90);
 		g.textRight(st, px + pw - 10, y, sc, false);
-		ui.tip(px + pw - 10 - g.width(st), y, g.width(st), 9, "Super Productivity", status, "Token: " + SpClient.tokenSource);
+		if (ClientState.own()) ui.tip(px + pw - 10 - g.width(st), y, g.width(st), 9, "Vowkeeper's own list", "Your vows and routines are made here in the Vowbook.", "Setup tab: switch to Super Productivity.");
+		else ui.tip(px + pw - 10 - g.width(st), y, g.width(st), 9, "Super Productivity", status, "Token: " + SpClient.tokenSource);
 		if (L == null) return;
 
 		// four fixed columns, each icon on the same round plate (lessons 2 and 5)
@@ -275,7 +277,9 @@ public class VowbookScreen extends Screen {
 		y = heading(g, "NOT CONNECTED YET", x, y, w);
 		String msg = SpClient.error != null ? SpClient.error : "Reading Super Productivity... (this needs the SP desktop app open with its Local REST API switched on)";
 		y += g.wrapText(msg, x, y, w, PARCH, false) + 6;
-		ui.buttonAuto(g, x, y, "Open Settings", true, () -> tab = "settings");
+		int bx = x + ui.buttonAuto(g, x, y, "Open Settings", true, () -> tab = "settings") + 6;
+		ui.buttonAuto(g, bx, y, "Use Vowkeeper's own list instead", true, () -> { ClientState.action("source", "", 1); Sfx.play("page", 0.6f, 1f); },
+			"No Super Productivity needed: make vows and routines here in the Vowbook.", "You can switch back in the Setup tab.");
 		return y + 20;
 	}
 

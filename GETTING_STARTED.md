@@ -56,6 +56,10 @@ The steps 1 to 6 below are only needed if you want to build Vowkeeper yourself (
 4. In the Minecraft launcher, pick the **fabric-loader-26.3** profile and press Play.
    **You should see** the title screen. Mods > Vowkeeper should be listed.
 
+## Without Super Productivity
+
+Don't use Super Productivity? Skip Step 7. In the game, press **K**, open the **Setup** tab and choose **Vowkeeper's own list** under "Where your vows come from". Then make vows on the Vows tab ("Make a vow") and routines on the Habits tab ("Make a routine").
+
 ## Step 7 · Switch on Super Productivity's API
 
 1. In Super Productivity, open **Settings > Misc** and switch on **Local REST API**. Leave SP open while you play.

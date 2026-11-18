@@ -30,7 +30,22 @@ public final class Actions {
 		switch (a.action()) {
 			case "hello" -> {
 				gifts(p, L);
-				ServerState.sendState(p);
+				if (ServerState.own(d)) ServerState.runOwn(p); else ServerState.sendState(p);
+				return;
+			}
+			case "zone" -> {
+				try { L.prefs.zone = java.time.ZoneId.of(arg).getId(); } catch (Exception ignored) { }
+				return;
+			}
+			case "source" -> {
+				ServerState.setSource(p, a.num() == 1);
+				ServerState.sound(p, "page", 0.6f, 1f);
+				ServerState.toast(p, a.num() == 1 ? "Your vows now come from Vowkeeper's own list" : "Your vows now come from Super Productivity",
+					0xFFFFD86A, "vowkeeper:vowbook");
+				return;
+			}
+			case "vow_make", "vow_edit", "vow_done", "vow_delete", "routine_make", "routine_edit", "routine_log", "routine_delete" -> {
+				ownList(p, d, a.action(), arg, a.num());
 				return;
 			}
 			case "reveal" -> L.moments.removeIf(m -> arg.equals(m.id));
@@ -200,6 +215,90 @@ public final class Actions {
 		ServerState.toast(p, "Your Vowbook and a Vow Altar are in your inventory", 0xFFFFD86A, "vowkeeper:vowbook");
 		McCompat.message(p, "Welcome! Open your Vowbook with K, the Vowbook item, or a Vow Altar. Super Productivity is read automatically.", 0xF0E6CC);
 		ServerState.dirty(p);
+	}
+
+	// ------------------------------------------------------------------ Vowkeeper's own list
+
+	/** what the client sends to make or change a vow or routine */
+	static final class VowForm {
+		String id, title, parent, period;
+		int grade, est, n = 1, every = 2;
+		Long deadline, scheduled;
+		boolean note, paused;
+		boolean[] weekdays;
+	}
+
+	static void ownList(ServerPlayer p, ServerState.PD d, String action, String arg, int num) {
+		Ledger L = d.L;
+		if (!ServerState.own(d)) { deny(p, "Your vows come from Super Productivity. Switch to Vowkeeper's own list in the Setup tab first."); return; }
+		long now = System.currentTimeMillis();
+		net.vowkeeper.core.OwnVows own = L.own;
+		String err;
+		switch (action) {
+			case "vow_make" -> {
+				VowForm f = form(arg);
+				if (f == null) { deny(p, null); return; }
+				String[] id = new String[1];
+				err = own.make(f.title, f.parent, f.grade, f.est, f.deadline, f.scheduled, f.note, now, id);
+				if (err == null) {
+					if (f.grade > 0 && !f.note) L.grades.put(id[0], Math.min(5, f.grade));
+					ServerState.sound(p, "deed", 0.7f, 0.8f);
+					ServerState.sound(p, "chime", 0.8f, 0.7f);
+					ServerState.toast(p, f.note ? "Noted: " + own.vow(id[0]).title : (f.parent != null ? "Subtask sworn: " : "Vow sworn: ") + own.vow(id[0]).title,
+						0xFFFFD86A, f.note ? "minecraft:paper" : "minecraft:writable_book");
+				}
+			}
+			case "vow_edit" -> {
+				VowForm f = form(arg);
+				if (f == null) { deny(p, null); return; }
+				net.vowkeeper.core.OwnVows.Vow before = own.vow(f.id);
+				boolean wasNote = before != null && before.note;
+				err = own.edit(f.id, f.title, f.est, f.deadline, f.scheduled, f.note, now);
+				if (err == null) {
+					Ledger.TaskRec r = L.tasks.get(f.id);
+					if (r != null && wasNote != f.note) Engine.decide(L, f.id, f.note ? "note" : "free", now);
+					if (r != null) r.title = own.vow(f.id).title;
+					ServerState.sound(p, "page", 0.6f, 1f);
+				}
+			}
+			case "vow_done" -> {
+				err = own.done(arg, num == 1, now, ServerState.cfg.vowSettleMinutes);
+				if (err == null) ServerState.sound(p, num == 1 ? "tick" : "page", 0.6f, num == 1 ? 1.4f : 0.9f);
+			}
+			case "vow_delete" -> {
+				err = own.delete(arg, now);
+				if (err == null) ServerState.sound(p, "fizzle", 0.5f, 1f);
+			}
+			case "routine_make", "routine_edit" -> {
+				VowForm f = form(arg);
+				if (f == null) { deny(p, null); return; }
+				String[] id = new String[1];
+				err = action.equals("routine_make")
+					? own.makeRoutine(f.title, f.grade, f.period, f.n, f.every, f.weekdays, now, id)
+					: own.editRoutine(f.id, f.title, f.grade, f.period, f.n, f.every, f.weekdays, f.paused);
+				if (err == null) {
+					ServerState.sound(p, "chime", 0.8f, 0.9f);
+					if (action.equals("routine_make")) ServerState.toast(p, "Routine sworn: " + own.routine(id[0]).title, 0xFF8FD27A, "minecraft:oak_sapling");
+				}
+			}
+			case "routine_log" -> {
+				// 1 = done today, 0 = not done today
+				err = own.logRoutine(arg, ServerState.today(d), num == 1);
+				if (err == null) ServerState.sound(p, num == 1 ? "tick" : "page", 0.6f, num == 1 ? 1.2f : 0.9f);
+			}
+			case "routine_delete" -> {
+				err = own.deleteRoutine(arg);
+				if (err == null) ServerState.sound(p, "fizzle", 0.5f, 1f);
+			}
+			default -> err = null;
+		}
+		if (err != null) { deny(p, err); return; }
+		ServerState.dirty(p);
+		ServerState.runOwn(p);
+	}
+
+	static VowForm form(String json) {
+		try { return net.vowkeeper.core.Json.GSON.fromJson(json, VowForm.class); } catch (Exception e) { return null; }
 	}
 
 	static void deny(ServerPlayer p, String msg) {

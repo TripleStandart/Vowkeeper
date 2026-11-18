@@ -51,6 +51,9 @@ public final class ServerState {
 		int pass;
 		/** the break whose "session starts soon" warning was already given */
 		long pomoWarned;
+		/** own list: changed since it was last judged, and when that was */
+		boolean ownDirty;
+		long ownRun;
 	}
 
 	static final Map<UUID, PD> PLAYERS = new HashMap<>();
@@ -139,8 +142,12 @@ public final class ServerState {
 
 	// ------------------------------------------------------------------ options and the game API for the engine
 
+	/** the player uses Vowkeeper's own list instead of Super Productivity */
+	static boolean own(PD d) { return d.L != null && d.L.prefs != null && "own".equals(d.L.prefs.source); }
+
 	static ZoneId zone(PD d) {
 		try { if (d.data != null && d.data.zone != null) return ZoneId.of(d.data.zone); } catch (Exception ignored) { }
+		try { if (d.L != null && d.L.prefs.zone != null) return ZoneId.of(d.L.prefs.zone); } catch (Exception ignored) { }
 		return ZoneId.systemDefault();
 	}
 
@@ -193,6 +200,7 @@ public final class ServerState {
 		ByteArrayOutputStream all = new ByteArrayOutputStream();
 		for (byte[] b : d.chunks) all.writeBytes(b);
 		d.chunks = null;
+		if (own(d)) return; // the player chose Vowkeeper's own list: Super Productivity isn't read
 		try {
 			SpData data = Json.GSON.fromJson(Json.gunzip(all.toByteArray()), SpData.class);
 			if (data == null || data.tasks == null) return;
@@ -231,6 +239,37 @@ public final class ServerState {
 		}
 		d.dirty = true;
 		sendState(p);
+	}
+
+	// ------------------------------------------------------------------ Vowkeeper's own list
+
+	/** judge the player's own list (instead of a Super Productivity snapshot) */
+	static void runOwn(ServerPlayer p) {
+		PD d = pd(p);
+		if (!own(d)) return;
+		long now = System.currentTimeMillis();
+		String zone = d.L.prefs.zone != null ? d.L.prefs.zone : ZoneId.systemDefault().getId();
+		d.data = d.L.own.toSpData(zone, now, cfg.noteTags);
+		d.ownDirty = false;
+		d.ownRun = now;
+		run(p, false);
+		// what the player decided when making each vow (no deadline = free, a list = note): never asked again
+		for (Map.Entry<String, String> k : d.L.own.kinds().entrySet()) {
+			Ledger.TaskRec r = d.L.tasks.get(k.getKey());
+			if (r != null && r.kind == null) Engine.decide(d.L, k.getKey(), k.getValue(), now);
+		}
+	}
+
+	/** switch between Super Productivity and the own list */
+	static void setSource(ServerPlayer p, boolean ownList) {
+		PD d = pd(p);
+		String want = ownList ? "own" : "sp";
+		if (want.equals(d.L.prefs.source)) return;
+		d.L.prefs.source = want;
+		d.data = null;
+		d.firstPending = true;
+		d.dirty = true;
+		if (ownList) runOwn(p); else sendState(p);
 	}
 
 	// ------------------------------------------------------------------ events -> moments, toasts, sounds
@@ -390,6 +429,10 @@ public final class ServerState {
 				pomoTick(p, d); // the Potato Timer works without Super Productivity too
 			} catch (Exception e) {
 				Vowkeeper.LOG.error("Potato Timer failed", e);
+			}
+			// the own list is judged every 30 seconds (deadlines, the day's end) and right after each change
+			if (own(d) && (d.ownDirty || System.currentTimeMillis() - d.ownRun >= 30000)) {
+				try { runOwn(p); } catch (Exception e) { Vowkeeper.LOG.error("Vowkeeper own list failed", e); }
 			}
 			if (d.L.created == 0) continue; // not linked to SP (yet)
 			try {

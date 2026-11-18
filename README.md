@@ -1,4 +1,4 @@
-# Vowkeeper 1.7.1: Taskbound for Minecraft Java 26.3 (Fabric)
+# Vowkeeper 1.8.0: Taskbound for Minecraft Java 26.3 (Fabric)
 
 Your Super Productivity tasks and habits are your **vows**. Keep them and you earn Favor, Loot Caches and Boons. Break a graded one and the **Collector** takes a share of the ores and ingots you carry. Vowkeeper only ever *reads* from Super Productivity.
 
@@ -9,6 +9,16 @@ Sister mods: **Taskbound** (Vintage Story) and **Oathbound** (Luanti / Minecloni
 Ready-made jars are on the repository's **Releases** page (on GitHub: the repository's main page, "Releases" on the right). Each release says which Minecraft, Fabric Loader and Fabric API versions it needs. You only need to build it yourself if you want to change the code (see GETTING_STARTED.md).
 
 Every push to `main` is built and tested by GitHub Actions (`.github/workflows/build.yml`). When `mod_version` in `gradle.properties` changes, a release `vX.Y.Z` is published automatically with the jar, using that version's "What's new" section below as its notes.
+
+## What's new in 1.8.0
+
+- **Vowkeeper's own list: no Super Productivity needed.** Setup tab, "Where your vows come from": **Super Productivity** (as before) or **Vowkeeper's own list**. The Vowbook also offers the switch while Super Productivity can't be reached.
+  - **Vows** (Vows tab, "Make a vow"): a name, how hard it is, the time it takes (optional), a **deadline** or none, or "it's a list or a note", and an optional **reminder** at a time of day. Making one is a small ritual: its words are shown, and you hold the button to swear it. Subtasks: click a vow's name, then "Add a subtask" (3 levels deep).
+  - **Routines** (Habits tab, "Make a routine"): daily on chosen weekdays, N times per week or month, or every few days (every 14 days = once every two weeks).
+  - Tick vows and routines off with the box in front of them; click a name to change, pause or delete. Every rule works exactly as with Super Productivity: rewards, the Collector, habit goals, the Potato Timer, Task Flow, reminders.
+  - **Fair play**, since the list is in your own hands: a new vow can be ticked off only after 10 minutes (`vowSettleMinutes` in `vowkeeper-server.json`, 0 = no wait); in the last day before its deadline a vow can't be deleted, made a note, or have its deadline moved later or removed.
+  - Each list keeps its own vows: switching doesn't move or delete anything. The own list is stored with your ledger in the world.
+  - For other mods: `net.vowkeeper.OwnListApi` (`usesOwnList`, `makeVow`) lets The Veiled's "Make a vow" rite create vows in the own list.
 
 ## What's new in 1.7.1
 
@@ -165,7 +175,7 @@ The rules from Oathbound 1.1.0–1.2.0 (design addendum 10):
 | Folder | What | Minecraft imports |
 | --- | --- | --- |
 | `src/main/java/net/vowkeeper/core` | The pure rule engine: `Grading`, `Days`, `SpData`, `Snapshot`, `Loot`, `Engine`, `Ledger`, `Moment`, `Shop`, `View`. A line-for-line port of Oathbound's Lua. | none |
-| `src/test/java/.../EngineChecks.java` | 183 checks: Oathbound 1.2.0's cases (adapted to the deadline rule above), the Potato Timer, plus anti-dodge, Ward, Reckoning cap, grade lock, rest day, Streak Shield, levels, loot, JSON, title escaping, weekday parsing and rollover | none |
+| `src/test/java/.../EngineChecks.java` | 207 checks: Oathbound 1.2.0's cases (adapted to the deadline rule above), the Potato Timer, plus anti-dodge, Ward, Reckoning cap, grade lock, rest day, Streak Shield, levels, loot, JSON, title escaping, weekday parsing and rollover | none |
 | `src/main/java/net/vowkeeper` | Server half: items and blocks, network, ledgers, Collector, effects, actions, night raids | yes |
 | `src/client/java/net/vowkeeper/client` | Client half: SP reader, HUD, Vowbook, reveals, cards | yes |
 

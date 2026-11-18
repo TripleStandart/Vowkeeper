@@ -77,9 +77,17 @@ final class Pages {
 			}
 			y += 4;
 		}
+		if (ClientState.own()) {
+			int bx = x + ui.buttonAuto(g, x, y, "Make a vow", true, () -> Minecraft.getInstance().gui.setScreen(new VowMakerScreen(VowMakerScreen.Mode.VOW, null, null)),
+				"Name it, weigh it, give it a deadline (or not), and swear it.", "Tick it off here when it's done. Click a vow's name to change it or add subtasks.") + 6;
+			g.text(g.fit("Your own list: tick vows off here when they're done.", x + w - bx), bx, y + 3, FAINT, false);
+			y += 18;
+		}
 		if (v == null || v.rows.isEmpty()) {
 			y = s.heading(g, "NO VOWS YET", x, y, w);
-			y += g.wrapText("Add tasks in Super Productivity. Give them a difficulty (tags trivial, easy, medium, hard, epic, or the stars here). "
+			y += g.wrapText(ClientState.own()
+				? "Click \"Make a vow\" to swear your first one. Only vows with a deadline can be missed."
+				: "Add tasks in Super Productivity. Give them a difficulty (tags trivial, easy, medium, hard, epic, or the stars here). "
 				+ "Only tasks with a deadline can be missed.", x, y, w, DIM, false);
 			return y + 10;
 		}
@@ -104,6 +112,30 @@ final class Pages {
 			y += 4;
 		}
 		return y;
+	}
+
+	/** a vow from the own list (made in the game) */
+	static boolean own(View.Row r) { return ClientState.own() && r.id != null && r.id.startsWith("vk"); }
+
+	static void editVow(View.Row r) {
+		Sfx.play("click", 0.6f, 1f);
+		Minecraft.getInstance().gui.setScreen(new VowMakerScreen(VowMakerScreen.Mode.VOW, r.id, null));
+	}
+
+	/** the tick box of an own vow: click when it's done (a new vow settles a few minutes first) */
+	static void tickBox(VowbookScreen s, Gfx g, View.Row r, int bx, int y) {
+		Ledger L = ClientState.ledger();
+		View v = ClientState.view;
+		net.vowkeeper.core.OwnVows.Vow ov = L == null ? null : L.own.vow(r.id);
+		int left = ov == null || v == null ? 0 : net.vowkeeper.core.OwnVows.settleLeft(ov, ClientState.now(), v.vowSettleMinutes);
+		boolean hov = s.ui.region(bx, y + 4, 10, 10, () -> {
+			ClientState.action("vow_done", r.id, r.done ? 0 : 1);
+			if (!r.done && left == 0) Sfx.play("pling", 0.6f, 1.2f);
+		}, null, r.done ? "Done" : "Tick it off",
+			r.done ? "Click to open it again (its reward is taken back)." : left > 0 ? "A new vow settles first: it can be ticked off in " + left + " min." : "Click when it's done.");
+		g.rect(bx, y + 4, 10, 10, hov ? 0xFF3A3024 : 0xFF1E1812);
+		g.outline(bx, y + 4, 10, 10, r.done ? GREEN : left > 0 ? FAINT : GOLD);
+		if (r.done) g.text("\u2714", bx + 2, y + 5, GREEN, false);
 	}
 
 	/** grade stars: click to grade in-game (beats SP tags, never written to SP); right-click forgets it */
@@ -153,6 +185,9 @@ final class Pages {
 			ui.button(g, stateX + 8, y + 2, stateW - 8, "Decide", true, () -> s.forcedDrift = r.id,
 				"Does it need a deadline?", "Say yes, no, or that it's just a list or a note.",
 				r.drifting ? "It has been waiting for your answer for a while." : "Until you say yes it can't be missed.");
+		} else if (own(r)) {
+			g.textRight("no deadline", right, y + 5, FAINT, false);
+			ui.region(stateX, y, stateW, h, () -> editVow(r), null, "No deadline", "It can't be missed. It still pays when you finish it.", "Click to change the vow.");
 		} else {
 			String st = "deadline".equals(r.kind) ? "needs a date" : "no deadline";
 			g.textRight(st, right, y + 5, "deadline".equals(r.kind) ? ORANGE : FAINT, false);
@@ -173,16 +208,19 @@ final class Pages {
 			boolean past = r.planned < now;
 			String pl = (past ? "was planned " : "planned ") + day;
 			g.textRight(g.fit(pl, planW - 2), rewX - 4, y + 5, FAINT, false);
-			ui.tip(planX, y, planW, h, "Planned for " + day + " in Super Productivity", "That's a plan, not a deadline: nothing happens when it passes.",
+			if (own(r)) ui.tip(planX, y, planW, h, "Scheduled for " + day, "A reminder, not a deadline: nothing happens when it passes.");
+			else ui.tip(planX, y, planW, h, "Planned for " + day + " in Super Productivity", "That's a plan, not a deadline: nothing happens when it passes.",
 				r.kind == null ? "Click \"Decide\" if it should be a real deadline." : "");
 		}
 		int ix = (r.planned != null ? planX : rewX) - 16;
 		if (r.bounty) { g.item("minecraft:crossbow", ix, y + 1f, 14); ui.tip(ix, y, 14, h, "Today's Bounty", "x2 Favor and a Boon"); ix -= 14; }
 		if (r.fortune) { g.item("minecraft:amethyst_shard", ix, y + 1f, 14); ui.tip(ix, y, 14, h, "Fortune's day", "x1.5 today"); ix -= 14; }
 		int tx = x + 44;
+		if (own(r)) { tickBox(s, g, r, tx, y); tx += 14; }
 		int tw = ix + 12 - tx;
 		g.text(g.fit(shown(r), tw), tx, y + 5, PARCH, false);
-		ui.tip(tx, y, tw, h, r.title, detail(r), r.grade == 0 ? "Click the stars to set its difficulty. It pays when you finish it." : "");
+		if (own(r)) ui.region(tx, y, tw, h, () -> editVow(r), null, r.title, detail(r), "Click to change it, add a subtask or delete it.");
+		else ui.tip(tx, y, tw, h, r.title, detail(r), r.grade == 0 ? "Click the stars to set its difficulty. It pays when you finish it." : "");
 		return y + h;
 	}
 
@@ -202,6 +240,7 @@ final class Pages {
 			return y + h;
 		}
 		g.textRight("change", x + w - 4, y + 3, hov ? PARCH : FAINT, false);
+		if (own(r)) { ui.region(x, y, w, h, () -> editVow(r), null, r.title, "A list or a note: no rewards, no penalties, no questions.", "Click to change it."); return y + h; }
 		ui.region(x, y, w, h, () -> { s.forcedDrift = r.id; Sfx.play("click", 0.6f, 1f); }, null,
 			r.title, "A list or a note: no rewards, no penalties, no questions.", "Click to change that.");
 		return y + h;
@@ -249,10 +288,11 @@ final class Pages {
 		}
 		g.textRight(g.fit(cd, cdW - 4), rewX - 4, y + 5, cc, false);
 		if (r.deadline != null && !r.done) {
-			String src = r.explicit ? "Set as a deadline in Super Productivity."
+			String src = own(r) ? "Set when you made the vow. Click to change it (in its last day only to an earlier time)."
+				: r.explicit ? "Set as a deadline in Super Productivity."
 				: r.inherited ? "Its main task's deadline, which you said counts for this subtask too. Click to change that."
 				: "Its planned date in SP, confirmed by you as a deadline. Click to change that.";
-			Runnable change = r.explicit || r.missPending ? null : () -> { s.forcedDrift = r.id; Sfx.play("click", 0.6f, 1f); };
+			Runnable change = own(r) && !r.missPending ? () -> editVow(r) : r.explicit || r.missPending ? null : () -> { s.forcedDrift = r.id; Sfx.play("click", 0.6f, 1f); };
 			ui.region(cdX, y, cdW, h, change, null, "Deadline: " + Days.shortDate(r.deadline - 1, VowbookScreen.zone()) + " " + Days.clock(r.deadline, VowbookScreen.zone()),
 				r.grace > 0 ? "Grace: " + (r.grace / 60000) + " minutes after the time" : "Ends when the day rolls over", src);
 		}
@@ -265,10 +305,12 @@ final class Pages {
 		}
 		// title fills what's left
 		int tx = x + 44;
+		if (own(r)) { tickBox(s, g, r, tx, y); tx += 14; }
 		int tw = icoX - tx - 4;
 		String title = r.title;
 		g.text(g.fit(shown(r), tw), tx, y + 5, r.done ? DIM : PARCH, false);
-		ui.tip(tx, y, tw, h, title, detail(r),
+		if (own(r)) ui.region(tx, y, tw, h, () -> editVow(r), null, title, detail(r), "Click to change it, add a subtask or delete it.");
+		else ui.tip(tx, y, tw, h, title, detail(r),
 			r.done && r.needsGrade ? "Click \"rate it!\" to say how hard it was. Your answer pays out at once."
 				: !r.done && !r.explicit && r.deadline != null ? "You confirmed its planned date as a deadline. Click the countdown to change that." : "");
 		if ((r.done && r.needsGrade) || r.missPending) ui.region(cdX, y, cdW, h, () -> { s.forcedGrade = r.id; Sfx.play("click", 0.6f, 1f); }, null,
@@ -282,7 +324,18 @@ final class Pages {
 	static int habits(VowbookScreen s, Gfx g, Ledger L, int x, int y, int w) {
 		View v = ClientState.view;
 		Ui ui = s.ui;
+		if (ClientState.own()) {
+			int bx = x + ui.buttonAuto(g, x, y, "Make a routine", true, () -> Minecraft.getInstance().gui.setScreen(new VowMakerScreen(VowMakerScreen.Mode.ROUTINE, null, null)),
+				"Something you do regularly: daily, a number of times per week or month, or every few days.", "Tick it off here on the days you do it.") + 6;
+			g.text(g.fit("Tick a routine off on the days you do it.", x + w - bx), bx, y + 3, FAINT, false);
+			y += 18;
+		}
 		if (v == null || v.habits.isEmpty()) {
+			if (ClientState.own()) {
+				y = s.heading(g, "NO ROUTINES YET", x, y, w);
+				y += g.wrapText("Click \"Make a routine\": name it, weigh it and choose how often, from daily to once every few weeks.", x, y, w, DIM, false);
+				return pausedRoutines(s, g, x, y + 10, w);
+			}
 			y = s.heading(g, "NO HABITS YET", x, y, w);
 			y += g.wrapText("Add habits in Super Productivity. Brackets at the end of the name set the grade and how often: \"Read (medium)\", "
 				+ "\"Gym (hard, 3/week)\", \"Call mom (2/month)\", \"Water plants (every 2 days)\".", x, y, w, DIM, false);
@@ -309,9 +362,47 @@ final class Pages {
 			for (View.HabitRow h : periodic) y = periodRow(s, g, h, x, y, w);
 			y += 4;
 		}
+		if (ClientState.own()) {
+			y += g.wrapText("Each routine pays as soon as you tick it off, and a weekly or monthly goal pays its bonus the moment you reach it. Misses are judged after the day or the period ends. Click a routine's name to change, pause or delete it.", x, y, w, FAINT, false);
+			return pausedRoutines(s, g, x, y + 6, w);
+		}
 		y += g.wrapText("Log habits in Super Productivity: each one pays as soon as it's done, and a weekly or monthly goal pays its bonus the moment you reach it. Misses are judged after the day or the period ends. Brackets at the end of the name set the grade and how often: "
 			+ "\"Read (medium)\", \"Gym (hard, 3/week)\", \"Call mom (2/month)\", \"Water plants (every 2 days)\".", x, y, w, FAINT, false);
 		return y + 6;
+	}
+
+	/** the own list: routines that are paused (not shown above, since they're neither paid nor judged) */
+	static int pausedRoutines(VowbookScreen s, Gfx g, int x, int y, int w) {
+		Ledger L = ClientState.ledger();
+		if (L == null) return y;
+		List<net.vowkeeper.core.OwnVows.Routine> paused = new ArrayList<>();
+		for (var r : L.own.routines) if (r.paused) paused.add(r);
+		if (paused.isEmpty()) return y;
+		y = s.heading(g, "PAUSED (" + paused.size() + ")", x, y, w);
+		for (var r : paused) {
+			boolean hov = s.ui.region(x, y, w, 14, () -> Minecraft.getInstance().gui.setScreen(new VowMakerScreen(VowMakerScreen.Mode.ROUTINE, r.id, null)), null,
+				r.title, "Paused: neither paid nor judged.", "Click to resume, change or delete it.");
+			g.rect(x, y, w, 12, hov ? 0x28FFFFFF : 0x10FFFFFF);
+			g.text(g.fit(r.title, w - 8), x + 4, y + 2, DIM, false);
+			y += 14;
+		}
+		return y + 4;
+	}
+
+	/** the own list: the "done today" box of a routine */
+	static void routineBox(VowbookScreen s, Gfx g, View.HabitRow h, int bx, int by, boolean doneToday) {
+		boolean hov = s.ui.region(bx, by, 10, 10, () -> {
+			ClientState.action("routine_log", h.id, doneToday ? 0 : 1);
+			Sfx.play(doneToday ? "click" : "pling", 0.6f, doneToday ? 1f : 1.3f);
+		}, null, doneToday ? "Done today" : "Did it today?", doneToday ? "Click if you didn't (its reward is taken back)." : "Click to tick it off for today. It pays at once.");
+		g.rect(bx, by, 10, 10, hov ? 0xFF3A3024 : 0xFF1E1812);
+		g.outline(bx, by, 10, 10, doneToday ? GREEN : GOLD);
+		if (doneToday) g.text("\u2714", bx + 2, by + 1, GREEN, false);
+	}
+
+	static void editRoutine(View.HabitRow h) {
+		Sfx.play("click", 0.6f, 1f);
+		Minecraft.getInstance().gui.setScreen(new VowMakerScreen(VowMakerScreen.Mode.ROUTINE, h.id, null));
 	}
 
 	static int dailyRow(VowbookScreen s, Gfx g, View.HabitRow h, int x, int y, int w) {
@@ -324,8 +415,15 @@ final class Pages {
 		int streakX = rewX - 44;
 		int valX = streakX - 52;
 		int dotsX = valX - dotsW - 6;
-		g.text(g.fit(h.title, dotsX - x - 10), x + 4, y + 2, PARCH, false);
-		g.text(MomentPlayer.starString(Math.max(0, h.grade)), x + 4, y + 11, h.grade > 0 ? GOLD : FAINT, false);
+		int tx0 = x + 4;
+		if (ClientState.own()) {
+			double tv0 = h.values.get(h.values.size() - 1);
+			if (h.dueToday || tv0 >= h.target) routineBox(s, g, h, x + 4, y + 5, tv0 >= h.target);
+			tx0 = x + 18;
+			s.ui.region(tx0, y, dotsX - tx0 - 6, rh - 2, () -> editRoutine(h), null, h.title, "Click to change, pause or delete it.");
+		}
+		g.text(g.fit(h.title, dotsX - tx0 - 6), tx0, y + 2, PARCH, false);
+		g.text(MomentPlayer.starString(Math.max(0, h.grade)), tx0, y + 11, h.grade > 0 ? GOLD : FAINT, false);
 		for (int i = 0; i < h.days.size(); i++) {
 			int dx = dotsX + i * 9;
 			boolean sched = h.scheduled.get(i);
@@ -353,7 +451,8 @@ final class Pages {
 		boolean doneToday = h.values.get(h.values.size() - 1) >= h.target;
 		g.rect(x, y, w, rh - 2, reached ? 0x248FD27A : 0x18FFFFFF);
 		if (reached) g.rect(x, y, 2, rh - 2, GREEN);
-		g.item(reached ? "minecraft:lime_dye" : "minecraft:oak_sapling", x + 4f, y + 6f, 16);
+		if (ClientState.own()) routineBox(s, g, h, x + 7, y + 9, doneToday);
+		else g.item(reached ? "minecraft:lime_dye" : "minecraft:oak_sapling", x + 4f, y + 6f, 16);
 		int rightW = 64;
 		int pipsX = x + w / 2;
 		g.text(g.fit(h.title, pipsX - x - 30), x + 24, y + 4, PARCH, false);
@@ -379,6 +478,7 @@ final class Pages {
 			g.text("-" + h.debtIfMissed + " Debt", x + w - rightW + 4, y + 16, RED, false);
 		}
 		ZoneIdHolder z = new ZoneIdHolder();
+		if (ClientState.own()) ui.region(x + 24, y, pipsX - x - 30, rh, () -> editRoutine(h), null, h.title, "Click to change, pause or delete it.");
 		ui.tip(x, y, w, rh, h.title + ": " + h.periodText + " (" + fmt(h.target, h.stopwatch) + " counts as done on a day)",
 			"This period: " + z.d(h.periodStart) + " to " + z.d(h.periodFinish) + ". Done " + h.done + " of " + h.goal + ".",
 			"Each day you do it pays +" + h.reward + " Favor. Reaching the goal pays a +" + h.bonus + " bonus at the end of the period.",
@@ -1048,6 +1148,20 @@ final class Pages {
 	static int settings(VowbookScreen s, Gfx g, Ledger L, int x, int y, int w) {
 		Ui ui = s.ui;
 		ClientConfig cfg = ClientConfig.get();
+		y = s.heading(g, "WHERE YOUR VOWS COME FROM", x, y, w);
+		boolean ownList = ClientState.own();
+		int half = (w - 6) / 2;
+		ui.button(g, x, y, half, (ownList ? "" : "> ") + "Super Productivity", true, () -> { if (ClientState.own()) ClientState.action("source", "", 0); },
+			"Super Productivity", "Your tasks and habits come from the Super Productivity desktop app (read-only).", "Manage them there; Vowkeeper rewards and punishes.");
+		ui.button(g, x + half + 6, y, half, (ownList ? "> " : "") + "Vowkeeper's own list", true, () -> { if (!ClientState.own()) ClientState.action("source", "", 1); },
+			"Vowkeeper's own list", "No other app needed: make vows (tasks, with subtasks) and routines (habits) here in the Vowbook, and tick them off here.",
+			"Each list keeps its own vows; switching doesn't move or delete anything.");
+		g.rect(ownList ? x + half + 6 : x, y + 15, half, 1, GOLD);
+		y += 22;
+		if (ownList) {
+			y += g.wrapText("Vows come from your own list (Vows and Habits tabs: \"Make a vow\", \"Make a routine\"). A new vow settles a few minutes before it can be ticked off, and in the last day before its deadline it can't be deleted or moved later.", x, y, w, DIM, false) + 6;
+		}
+		if (!ownList) {
 		y = s.heading(g, "CONNECTION", x, y, w);
 		boolean ok = SpClient.error == null && SpClient.lastOk > 0;
 		g.rect(x, y + 2, 6, 6, ok ? GREEN : SpClient.error != null ? RED : ORANGE);
@@ -1073,6 +1187,7 @@ final class Pages {
 		ui.buttonAuto(g, bx, y, "Run check", true, () -> VowkeeperClient.runCheck(r -> s.checkResult = r),
 			"Answers the open questions about SP and saves vowkeeper-check.txt in your game folder (never prints task titles).");
 		y += 18;
+		}
 		if (s.checkResult != null) { y += g.wrapText(s.checkResult, x, y, w, DIM, false) + 4; }
 
 		y = s.heading(g, "LANGUAGE", x, y, w);
@@ -1170,6 +1285,7 @@ final class Pages {
 		{"Debt and the Collector", "Restless (1+), Unsettled (50+) and Haunted (150+) bring hunger, fewer Loot Caches, a greyer world and, when Haunted, night raids and the Collector's Hound. Taken items wait in the vault for 72 hours: finish the task late or pay the ransom to get them back. Hiding valuables after the warning adds Debt. A Ward turns the Collector away once."},
 		{"Fair play", "Deadlines that passed before you installed Vowkeeper never count. Raising a grade in the last 24 hours doesn't raise the penalty (a first grade always counts). When you rate a missed task late, the Collector judges what you carried when the deadline passed. The first sync after time away adds at most 150 Debt. Rest days (two a month) and vacations pause everything."},
 		{"Rewards", "Rewards are revealed when you open the Vowbook, so you never miss one. Loot Caches let you pick one of three cards (four from level 10). Weekly trials, deeds and Diligence levels give more caches. Spend Favor at the Vow Altar."},
+		{"Your own list", "Setup tab, \"Where your vows come from\": Super Productivity, or Vowkeeper's own list. With the own list you make vows on the Vows tab (\"Make a vow\": name, difficulty, time it takes, a deadline or none, a reminder) and routines on the Habits tab (daily on chosen weekdays, a number of times per week or month, or every few days). Making one is a small ritual: hold the button to swear it. Tick vows and routines off in the Vowbook; every rule works as with Super Productivity. Fair play: a new vow settles 10 minutes before it can be ticked off, and in the last day before its deadline it can't be deleted or its deadline moved later. Click a vow's name to change it, add subtasks or delete it. Each list keeps its own vows; switching doesn't move or delete anything."},
 		{"Language", "Setup tab, Language: Auto follows the game's language (Options > Language); English or Deutsch can also be chosen directly. Chat lines from Vowkeeper follow the same choice. Task and habit titles stay as you wrote them in Super Productivity, and so do the tags and the words in habit brackets (easy, hard, 3/week), so SP and all Vowkeeper mods keep understanding them."},
 		{"Commands", "/vow opens the Vowbook. /vow sync reads SP now. /vow token <token> pastes a token. /vow check writes vowkeeper-check.txt. /vow celebrate previews a reveal. /vow status prints your numbers."},
 	};
