@@ -30,6 +30,8 @@ public final class Actions {
 		switch (a.action()) {
 			case "hello" -> {
 				gifts(p, L);
+				// no habit call right at the start of a session
+				L.nextCallAt = Math.max(L.nextCallAt, System.currentTimeMillis() + 10 * 60000L);
 				if (ServerState.own(d)) ServerState.runOwn(p); else ServerState.sendState(p);
 				return;
 			}
@@ -164,6 +166,7 @@ public final class Actions {
 					ServerState.run(p, false);
 				}
 				if (arg.equals("lang")) L.prefs.lang = a.num() == 1 ? "de" : "en";
+				if (arg.equals("habitCalls")) { L.prefs.habitCalls = a.num() != 0; if (!L.prefs.habitCalls) L.call = null; }
 				if (arg.equals("wellEye")) L.well.eye = a.num() != 0;
 				if (arg.equals("wellMove")) L.well.move = a.num() != 0;
 				if (arg.equals("wellRest")) L.well.rest = a.num() != 0;

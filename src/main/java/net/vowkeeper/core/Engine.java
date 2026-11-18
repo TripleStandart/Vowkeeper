@@ -165,6 +165,7 @@ public final class Engine {
 		new Deed("potato", "Couch Potato No More", "Finish 25 Potato Timer sessions", 60, "minecraft:baked_potato"),
 		new Deed("flow", "In the Flow", "Finish 10 Task Flows", 60, "vowkeeper:flow_glass"),
 		new Deed("oracle", "Oracle", "Estimate 15 tasks spot on in a Task Flow", 60, "minecraft:clock"),
+		new Deed("on_call", "On Call", "Answer 15 habit calls in time", 60, "minecraft:bell"),
 		new Deed("fresh_air", "Fresh Air", "Take 20 breaks when reminded", 60, "minecraft:spyglass")
 	);
 
@@ -710,12 +711,15 @@ public final class Engine {
 			hr.judged.add(day);
 			if (kept) {
 				int amount = Grading.baseReward(w);
+				int call = isToday ? HabitCall.bonus(L, h.id, amount, day, c.now) : 0;
+				amount += call;
 				int[] gp = pay(c, amount, false);
 				if (isToday) { hr.paidDay = day; hr.paidAmt = gp[0]; hr.paidStreak = false; }
 				L.stats.habits++;
 				keptDays.add(day);
-				Event e = new Event("habit", "Habit done (" + day + "): " + h.title + ". +" + amount + " Favor.");
-				e.task = h.id; e.title = h.title; e.favor = amount; e.day = day; e.debtPaid = gp[1];
+				if (call > 0 && L.stats.callsAnswered >= 15) deed(c, "on_call");
+				Event e = new Event("habit", "Habit done (" + day + "): " + h.title + ". +" + amount + " Favor." + (call > 0 ? " Answered its call: +" + call + "." : ""));
+				e.task = h.id; e.title = h.title; e.favor = amount; e.day = day; e.debtPaid = gp[1]; e.callBonus = call;
 				c.events.add(e);
 				log(L, c.now, h.title, "Habit done", gp[0], -gp[1]);
 			}
@@ -757,6 +761,7 @@ public final class Engine {
 		if (h.values.getOrDefault(s.today, 0.0) >= h.target) return;
 		Ledger L = c.L;
 		L.favor = Math.max(0, L.favor - hr.paidAmt);
+		HabitCall.reopen(L, h.id, c.now);
 		if (hr.paidStreak && hr.streak > 0) hr.streak--;
 		hr.judged.remove(s.today);
 		L.stats.habits = Math.max(0, L.stats.habits - 1);
@@ -796,14 +801,17 @@ public final class Engine {
 					if (isToday) { hr.paidDay = day; hr.paidStreak = true; }
 					double bonus = Math.min(0.5, 0.1 * Math.floor(hr.streak / 7.0));
 					int amount = (int) Math.max(1, Grading.round(Grading.baseReward(w) * (1 + bonus)));
+					int call = isToday ? HabitCall.bonus(L, h.id, amount, day, c.now) : 0;
+					amount += call;
 					int[] gp = pay(c, amount, false);
 					if (isToday) hr.paidAmt = gp[0];
 					L.stats.habits++;
 					keptDays.add(day);
 					if (hr.streak >= 7) deed(c, "habit_week");
+					if (call > 0 && L.stats.callsAnswered >= 15) deed(c, "on_call");
 					Event e = new Event("habit", "Habit kept (" + day + "): " + h.title + ". +" + amount + " Favor"
-						+ (hr.streak >= 3 ? ", " + hr.streak + "-day habit streak" : "") + ".");
-					e.task = h.id; e.title = h.title; e.favor = amount; e.day = day; e.streak = hr.streak; e.debtPaid = gp[1];
+						+ (hr.streak >= 3 ? ", " + hr.streak + "-day habit streak" : "") + "." + (call > 0 ? " Answered its call: +" + call + "." : ""));
+					e.task = h.id; e.title = h.title; e.favor = amount; e.day = day; e.streak = hr.streak; e.debtPaid = gp[1]; e.callBonus = call;
 					c.events.add(e);
 					log(L, c.now, h.title, "Habit kept", gp[0], -gp[1]);
 				} else if (val >= h.target / 2) {

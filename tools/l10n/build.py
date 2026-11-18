@@ -3,7 +3,7 @@ EN = json.load(open('tools/l10n/en.json'))
 def load(name):
     spec = importlib.util.spec_from_file_location(name, 'tools/l10n/' + name + '.py'); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m.D
 out, problems = {}, []
-for f in ('de_ui', 'de_ui2', 'de_core', 'de_own'):
+for f in ('de_ui', 'de_ui2', 'de_core', 'de_own', 'de_calls'):
     for k, v in load(f).items():
         key = k
         if k.endswith('…'):

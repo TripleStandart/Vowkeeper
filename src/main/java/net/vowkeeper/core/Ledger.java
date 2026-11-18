@@ -68,6 +68,21 @@ public class Ledger {
 	/** the Potato Timer (pomodoro): settings and the running flow */
 	public Pomo pomo = new Pomo();
 
+	/** the habit call that's open right now, or null */
+	public Call call;
+	/** when the next habit call may come; the day key and number of calls today; the habit called last */
+	public long nextCallAt;
+	public String callsDay, lastCallId;
+	public int callsToday;
+
+	/** a habit call: do this habit within the window for a bigger reward */
+	public static class Call {
+		public String id, title, day;
+		public long start, until;
+		public int pct;
+		public boolean claimed;
+	}
+
 	/** break reminders while playing: the three toggles and their clocks */
 	public Well well = new Well();
 
@@ -231,7 +246,7 @@ public class Ledger {
 	}
 
 	public static class Stats {
-		public int done, hard, epic, early, bounty, habits, caches, legendary, redeemed, missed, bestCombo, planned, habitGoals, pomos, breaks, flows, estGood;
+		public int done, hard, epic, early, bounty, habits, caches, legendary, redeemed, missed, bestCombo, planned, habitGoals, pomos, breaks, flows, estGood, callsAnswered, callsMissed;
 	}
 
 	/** Gameplay preferences that live with the ledger (looks and sounds are in the client config). */
@@ -244,6 +259,8 @@ public class Ledger {
 		public String parentMode = "ask";
 		/** the language the player's client shows: "en" or "de" (chat lines are sent in it) */
 		public String lang = "en";
+		/** habit calls: now and then a habit is called, with a bonus for doing it soon */
+		public boolean habitCalls = true;
 		/** where vows come from: "sp" (Super Productivity) or "own" (Vowkeeper's own list, made in the game) */
 		public String source = "sp";
 		/** the player's time zone (own list: days roll over at their midnight); null = the server's */

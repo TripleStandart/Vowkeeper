@@ -149,6 +149,8 @@ public final class Hud {
 		Ledger.Pomo pomo = L.pomo;
 		boolean pomoOn = net.vowkeeper.core.Pomodoro.active(pomo);
 		if (pomoOn) lines++;
+		Ledger.Call call = L.call != null && !L.call.claimed && L.call.until > now ? L.call : null;
+		if (call != null) lines++;
 		boolean flowOn = net.vowkeeper.core.Pomodoro.flow(pomo);
 		Ledger.FlowTask flowCur = flowOn ? ClientState.flowCurrent() : null;
 		if (flowCur != null) lines++;
@@ -197,6 +199,15 @@ public final class Hud {
 				g.text(g.fit("> " + flowCur.title, bw - 8), x + 4, ry, PARCH);
 				ry += 11;
 			}
+		}
+		if (call != null) {
+			// a habit call: do it within the window for the bonus
+			g.item("minecraft:bell", x + 3f, ry - 1f, 9);
+			String cl = Days.countdown(call.until - now).replace("in ", "");
+			int clw = g.width(cl);
+			g.text(g.fit(call.title + "  +" + call.pct + " %", bw - clw - 24), x + 15, ry, GREEN);
+			g.textRight(cl, x + bw - 4, ry, GREEN, false);
+			ry += 11;
 		}
 		if (next != null) {
 			long left = next.deadline + next.grace - now;

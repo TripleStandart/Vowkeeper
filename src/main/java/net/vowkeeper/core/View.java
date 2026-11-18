@@ -23,6 +23,7 @@ public class View {
 	public String source = "sp";
 	/** own list: minutes a new vow needs before it can be ticked off */
 	public int vowSettleMinutes;
+	public int habitCallBonusPct, habitCallWindowMin;
 	public boolean punishments, collector;
 	public int vaultHours;
 	public int restLeft;
@@ -112,6 +113,8 @@ public class View {
 		v.now = now;
 		v.source = L.prefs == null || L.prefs.source == null ? "sp" : L.prefs.source;
 		v.vowSettleMinutes = cfg.vowSettleMinutes;
+		v.habitCallBonusPct = cfg.habitCallBonusPct;
+		v.habitCallWindowMin = cfg.habitCallWindowMin;
 		v.zone = opts.zone.getId();
 		v.today = Days.dayKey(now, opts.rollover, opts.zone);
 		v.tomorrow = Days.addDays(v.today, 1);

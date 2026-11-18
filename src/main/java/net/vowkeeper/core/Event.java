@@ -12,6 +12,8 @@ public class Event {
 	public boolean lucky, jackpot, bounty, warded;
 	/** a Potato Timer event that belongs to a Task Flow */
 	public boolean flow;
+	/** a habit done within its call's window: the extra Favor */
+	public int callBonus;
 	public String cache, rarity, deed, day, newTier, vault;
 	/** periodic habit goals: done of goal, "3 times a week" */
 	public int done, goal;

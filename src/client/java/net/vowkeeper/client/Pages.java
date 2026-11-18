@@ -405,6 +405,27 @@ final class Pages {
 		Minecraft.getInstance().gui.setScreen(new VowMakerScreen(VowMakerScreen.Mode.ROUTINE, h.id, null));
 	}
 
+	/** the open habit call for this habit, or null */
+	static Ledger.Call callFor(View.HabitRow h) {
+		Ledger L = ClientState.ledger();
+		if (L == null || L.call == null || L.call.claimed || !h.id.equals(L.call.id) || L.call.until <= ClientState.now()) return null;
+		return L.call;
+	}
+
+	/** marks a called habit: a green edge and a tag with the time left */
+	static void callMark(VowbookScreen s, Gfx g, View.HabitRow h, int x, int y, int w, int rh) {
+		Ledger.Call c = callFor(h);
+		if (c == null) return;
+		g.rect(x, y, 2, rh - 2, GREEN);
+		String tag = "called: +" + c.pct + " %, " + Days.countdown(c.until - ClientState.now()).replace("in ", "") + " left";
+		int tw = g.width(tag) + 8;
+		int tx = x + w / 2 - tw / 2;
+		g.rect(tx, y - 3, tw, 9, 0xE0203018);
+		g.text(tag, tx + 4, y - 2, GREEN, false);
+		s.ui.tip(tx, y - 3, tw, 9, "Habit call", "Do this habit before the time runs out: its reward is raised by " + c.pct + " %.",
+			"If the time runs out, the call just ends. Nothing is lost beyond the bonus.");
+	}
+
 	static int dailyRow(VowbookScreen s, Gfx g, View.HabitRow h, int x, int y, int w) {
 		Ui ui = s.ui;
 		int rh = 22;
@@ -441,6 +462,7 @@ final class Pages {
 		g.textRight("+" + h.reward, right, y + 6, GOLD, false);
 		ui.tip(rewX, y, 30, rh, "Pays about " + h.reward + " Favor a day", "+10 % per full week of habit streak (up to +50 %).",
 			"Missing a scheduled day: +" + Grading.penalty(Math.max(1, h.grade), Grading.habitWeight(h.grade)) + " Debt (half-kept: no penalty)");
+		callMark(s, g, h, x, y, w, rh);
 		return y + rh;
 	}
 
@@ -484,6 +506,7 @@ final class Pages {
 			"Each day you do it pays +" + h.reward + " Favor. Reaching the goal pays a +" + h.bonus + " bonus at the end of the period.",
 			"Below half the goal at the end costs " + h.penaltyEach + " Debt for each missing time. Half or more is safe."
 				+ (h.goal < h.n ? " The goal is smaller this time because the habit (or a rest day) started partway through." : ""));
+		callMark(s, g, h, x, y, w, rh);
 		return y + rh;
 	}
 
@@ -1240,6 +1263,12 @@ final class Pages {
 				() -> { L.well.move = !L.well.move; ClientState.action("pref", "wellMove", L.well.move ? 1 : 0); });
 			y = option(s, g, x, y, w, "Long breaks", "Every 2 hours of play: step away for 10 minutes.", L.well.rest ? "On" : "Off",
 				() -> { L.well.rest = !L.well.rest; ClientState.action("pref", "wellRest", L.well.rest ? 1 : 0); });
+			y = s.heading(g, "HABIT CALLS", x, y, w);
+			View hv = ClientState.view;
+			int pct = hv == null ? 50 : hv.habitCallBonusPct, win = hv == null ? 60 : hv.habitCallWindowMin;
+			y = option(s, g, x, y, w, "Habit calls", "Now and then a habit that's still open today is called (a toast and a line in the status panel). Do it within "
+				+ win + " minutes for +" + pct + " % reward. If the time runs out the call just ends: nothing is lost beyond the bonus. Harder, neglected and frequent habits are called more often.",
+				L.prefs.habitCalls ? "On" : "Off", () -> { L.prefs.habitCalls = !L.prefs.habitCalls; ClientState.action("pref", "habitCalls", L.prefs.habitCalls ? 1 : 0); });
 			y += 2;
 			ui.buttonAuto(g, x, y, "Preview a celebration", true, () -> ClientState.action("celebrate"), "Plays a sample 'vow kept' reveal (pays nothing).");
 			boolean confirm = System.currentTimeMillis() < s.confirmResetUntil;
@@ -1285,6 +1314,7 @@ final class Pages {
 		{"Debt and the Collector", "Restless (1+), Unsettled (50+) and Haunted (150+) bring hunger, fewer Loot Caches, a greyer world and, when Haunted, night raids and the Collector's Hound. Taken items wait in the vault for 72 hours: finish the task late or pay the ransom to get them back. Hiding valuables after the warning adds Debt. A Ward turns the Collector away once."},
 		{"Fair play", "Deadlines that passed before you installed Vowkeeper never count. Raising a grade in the last 24 hours doesn't raise the penalty (a first grade always counts). When you rate a missed task late, the Collector judges what you carried when the deadline passed. The first sync after time away adds at most 150 Debt. Rest days (two a month) and vacations pause everything."},
 		{"Rewards", "Rewards are revealed when you open the Vowbook, so you never miss one. Loot Caches let you pick one of three cards (four from level 10). Weekly trials, deeds and Diligence levels give more caches. Spend Favor at the Vow Altar."},
+		{"Habit calls", "Now and then while you play (about every 45 minutes, at most 4 times a day), one habit that's still open today is called: a toast, a chime and a line in the status panel. Do it within 60 minutes and its reward is raised by 50 %. If the time runs out, the call simply ends: nothing is lost beyond the bonus, and nothing is punished. The pick is random, but harder habits, habits you've neglected and habits due often are called more often. No calls while a break is offered or a timer session runs. Setup tab: Habit calls. The numbers are in vowkeeper-server.json (habitCall...). Deed: On Call, 15 calls answered."},
 		{"Your own list", "Setup tab, \"Where your vows come from\": Super Productivity, or Vowkeeper's own list. With the own list you make vows on the Vows tab (\"Make a vow\": name, difficulty, time it takes, a deadline or none, a reminder) and routines on the Habits tab (daily on chosen weekdays, a number of times per week or month, or every few days). Making one is a small ritual: hold the button to swear it. Tick vows and routines off in the Vowbook; every rule works as with Super Productivity. Fair play: a new vow settles 10 minutes before it can be ticked off, and in the last day before its deadline it can't be deleted or its deadline moved later. Click a vow's name to change it, add subtasks or delete it. Each list keeps its own vows; switching doesn't move or delete anything."},
 		{"Language", "Setup tab, Language: Auto follows the game's language (Options > Language); English or Deutsch can also be chosen directly. Chat lines from Vowkeeper follow the same choice. Task and habit titles stay as you wrote them in Super Productivity, and so do the tags and the words in habit brackets (easy, hard, 3/week), so SP and all Vowkeeper mods keep understanding them."},
 		{"Commands", "/vow opens the Vowbook. /vow sync reads SP now. /vow token <token> pastes a token. /vow check writes vowkeeper-check.txt. /vow celebrate previews a reveal. /vow status prints your numbers."},

@@ -51,6 +51,8 @@ public final class ServerState {
 		int pass;
 		/** the break whose "session starts soon" warning was already given */
 		long pomoWarned;
+		/** the latest judged snapshot (for habit calls between syncs) */
+		Snapshot snap;
 		/** own list: changed since it was last judged, and when that was */
 		boolean ownDirty;
 		long ownRun;
@@ -218,6 +220,7 @@ public final class ServerState {
 		long now = System.currentTimeMillis();
 		Snapshot.Opts o = opts(d);
 		Snapshot snap = Snapshot.build(d.data, o, now);
+		d.snap = snap;
 		boolean first = d.firstPending || clientFirst;
 		snap.first = first;
 		d.firstPending = false;
@@ -519,6 +522,19 @@ public final class ServerState {
 		if (!L.boons.isEmpty()) d.dirty = true; // boon time left is saved
 		for (String id : Effects.tick(p, L, 1.0)) toast(p, "Boon faded: " + Effects.boonLabel(id), 0xFF9A8F74, "minecraft:glass_bottle");
 		d.pass++;
+		// habit calls: checked every 15 seconds; not while a break is offered or a timer session runs
+		if (d.pass % 15 == 0 && d.snap != null) {
+			boolean busy = (L.well != null && L.well.due != null) || net.vowkeeper.core.Pomodoro.working(L.pomo);
+			boolean hadCall = L.call != null;
+			Event call = net.vowkeeper.core.HabitCall.tick(L, d.snap, System.currentTimeMillis(), cfg, ThreadLocalRandom.current().nextDouble(), busy);
+			if (call != null) {
+				toast(p, "Habit call: " + call.title + "  -  +" + call.level + " % if done within " + cfg.habitCallWindowMin + " min", 0xFF8FD27A, "minecraft:bell");
+				sound(p, "chime", 0.7f, 1.3f);
+				chat(p, L, call.text, 0x8FD27A, false);
+				d.dirty = true;
+				sendState(p);
+			} else if (hadCall != (L.call != null)) { d.dirty = true; sendState(p); }
+		}
 		if (d.pass % 5 == 0) {
 			warnings(p, d);
 			night(p, d);

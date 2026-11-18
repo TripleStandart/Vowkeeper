@@ -1,0 +1,20 @@
+# German for habit calls (1.9.0)
+D = {
+"HABIT CALLS": "GEWOHNHEITS-RUFE",
+"Habit calls": "Gewohnheits-Rufe",
+"Habit call": "Gewohnheits-Ruf",
+"Now and then a habit that's still open today is called (a toast and a line in the status panel). Do it within {0} minutes for +{1} % reward. If the time runs out the call just ends: nothing is lost beyond the bonus. Harder, neglected and frequent habits are called more often.": "Ab und zu wird eine heute noch offene Gewohnheit gerufen (eine Meldung und eine Zeile in der Statusanzeige). Erledige sie innerhalb von {0} Minuten für +{1} % Belohnung. Läuft die Zeit ab, endet der Ruf einfach: Außer dem Bonus geht nichts verloren. Schwere, vernachlässigte und häufige Gewohnheiten werden öfter gerufen.",
+"Habit call: {0}  -  +{1} % if done within {2} min": "Gewohnheits-Ruf: {0}  -  +{1} %, wenn innerhalb von {2} Min. erledigt",
+"Habit call: {0}. Do it within {1} minutes for +{2} % reward.": "Gewohnheits-Ruf: {0}. Erledige sie innerhalb von {1} Minuten für +{2} % Belohnung.",
+"called: +{0} %, {1} left": "gerufen: +{0} %, noch {1}",
+"Do this habit before the time runs out: its reward is raised by {0} %.": "Erledige diese Gewohnheit, bevor die Zeit abläuft: Ihre Belohnung steigt um {0} %.",
+"If the time runs out, the call just ends. Nothing is lost beyond the bonus.": "Läuft die Zeit ab, endet der Ruf einfach. Außer dem Bonus geht nichts verloren.",
+"{0}  +{1} %": "{0}  +{1} %",
+"Habit call +{0}": "Gewohnheits-Ruf +{0}",
+"Habit done ({0}): {1}. +{2} Favor. Answered its call: +{3}.": "Gewohnheit erledigt ({0}): {1}. +{2} Gunst. Ruf beantwortet: +{3}.",
+"Habit kept ({0}): {1}. +{2} Favor, {3}-day habit streak. Answered its call: +{4}.": "Gewohnheit gehalten ({0}): {1}. +{2} Gunst, {3}-Tage-Gewohnheitsserie. Ruf beantwortet: +{4}.",
+"Habit kept ({0}): {1}. +{2} Favor. Answered its call: +{3}.": "Gewohnheit gehalten ({0}): {1}. +{2} Gunst. Ruf beantwortet: +{3}.",
+"On Call": "Auf Abruf",
+"Answer 15 habit calls in time": "Beantworte 15 Gewohnheits-Rufe rechtzeitig",
+"Now and then while you play (about every 45 minutes…": "Ab und zu beim Spielen (etwa alle 45 Minuten, höchstens 4-mal am Tag) wird eine heute noch offene Gewohnheit gerufen: eine Meldung, ein Klang und eine Zeile in der Statusanzeige. Erledige sie innerhalb von 60 Minuten, und ihre Belohnung steigt um 50 %. Läuft die Zeit ab, endet der Ruf einfach: Außer dem Bonus geht nichts verloren, und nichts wird bestraft. Die Wahl ist zufällig, aber schwere, vernachlässigte und häufig fällige Gewohnheiten werden öfter gerufen. Keine Rufe, während eine Pause angeboten wird oder eine Timer-Sitzung läuft. Reiter Setup: Gewohnheits-Rufe. Die Zahlen stehen in vowkeeper-server.json (habitCall...). Tat: Auf Abruf, 15 beantwortete Rufe.",
+}

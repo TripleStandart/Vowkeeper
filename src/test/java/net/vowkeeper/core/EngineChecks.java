@@ -189,6 +189,7 @@ public final class EngineChecks {
 		flowChecks();
 		l10nChecks();
 		ownVowChecks();
+		habitCallChecks();
 		wellnessChecks();
 		subtaskChecks();
 		habitSameDayChecks();
@@ -772,6 +773,86 @@ public final class EngineChecks {
 		check(own.toSpData(ZONE.getId(), after, null).counters.get(0).values.isEmpty(), "un-logging removes it");
 		own.makeRoutine("Water", 1, "days", 1, 14, null, t, id);
 		check(OwnVows.bracket(own.routine(id[0])).equals(" (trivial, every 14 days)") && Grading.parseHabitTitle("Water (trivial, every 14 days)").every == 14, "once every two weeks");
+	}
+
+	/** habit calls: a weighted pick, a window with a bonus, and nothing lost when the window passes */
+	static void habitCallChecks() {
+		TestApi api = new TestApi();
+		Config cfg = new Config();
+		long M = 60000L;
+		Snapshot.Opts o = opts0();
+		Ledger L = new Ledger();
+		o.recs = L.tasks;
+		long mon = at(2026, 11, 2, 9);
+		String d0 = Days.dayKey(mon, 0, ZONE);
+		SpData d = new SpData();
+		d.counters.add(SpData.parseCounter(j("{\"id\":\"easy\",\"title\":\"Stretch (easy)\",\"isEnabled\":true,\"countOnDay\":{},\"streakMinValue\":1}")));
+		d.counters.add(SpData.parseCounter(j("{\"id\":\"epic\",\"title\":\"Write (epic)\",\"isEnabled\":true,\"countOnDay\":{},\"streakMinValue\":1}")));
+		d.counters.add(SpData.parseCounter(j("{\"id\":\"rare\",\"title\":\"Call mom (epic, 1/month)\",\"isEnabled\":true,\"countOnDay\":{},\"streakMinValue\":1}")));
+		Engine.process(L, Snapshot.build(d, o, mon), mon, api);
+		Snapshot s = Snapshot.build(d, o, mon);
+		Snapshot.SHabit easy = s.habits.get(0), epic = s.habits.get(1), rare = s.habits.get(2);
+		double we = HabitCall.weight(easy, L.habits.get("easy"), s, L, mon), wp = HabitCall.weight(epic, L.habits.get("epic"), s, L, mon),
+			wr = HabitCall.weight(rare, L.habits.get("rare"), s, L, mon);
+		check(wp > we, "a harder habit is more likely to be called");
+		check(wp > wr, "a habit due every day is more likely than one due once a month");
+		// neglect: the easy one was done yesterday, the epic one not for days
+		d.counters.get(0).values.put(Days.addDays(d0, -1), 1.0);
+		Snapshot s2 = Snapshot.build(d, o, mon);
+		check(HabitCall.weight(s2.habits.get(0), L.habits.get("easy"), s2, L, mon) < we, "a habit done recently is less likely than a neglected one");
+		d.counters.get(0).values.put(d0, 1.0);
+		Snapshot s3 = Snapshot.build(d, o, mon);
+		check(HabitCall.weight(s3.habits.get(0), L.habits.get("easy"), s3, L, mon) == 0, "a habit already done today is never called");
+		d.counters.get(0).values.remove(d0);
+		d.counters.get(0).values.remove(Days.addDays(d0, -1));
+
+		// timing
+		s = Snapshot.build(d, o, mon);
+		check(HabitCall.tick(L, s, mon, cfg, 0.5, false) == null && L.nextCallAt > mon, "the first call waits");
+		long t = L.nextCallAt + 1000;
+		check(HabitCall.tick(L, s, t, cfg, 0.5, true) == null && L.call == null, "no call while a break or a timer session holds attention");
+		Event call = HabitCall.tick(L, s, t, cfg, 0.99, false);
+		check(call != null && L.call != null && L.call.until == t + 60 * M && L.call.pct == 50, "a call opens a 60-minute window with +50 %");
+		check(HabitCall.tick(L, s, t + M, cfg, 0.5, false) == null, "only one call at a time");
+		// answered within the window: the reward is raised
+		String id = L.call.id;
+		int idx = id.equals("easy") ? 0 : id.equals("epic") ? 1 : 2;
+		int fav = L.favor;
+		d.counters.get(idx).values.put(d0, 1.0);
+		List<Event> ev = Engine.process(L, Snapshot.build(d, o, t + 10 * M), t + 10 * M, api);
+		Event h = find(ev, "habit");
+		check(h != null && h.callBonus == Math.max(1, Math.round(h.favor * 50 / 150.0)) && L.call.claimed, "a habit done within its call pays the bonus (+50 %)");
+		// un-logged the same day: the call is open again
+		d.counters.get(idx).values.put(d0, 0.0);
+		Engine.process(L, Snapshot.build(d, o, t + 12 * M), t + 12 * M, api);
+		check(L.call != null && !L.call.claimed, "un-logging it opens the call again");
+		// the window passes: the call ends, nothing else happens
+		int debt = L.debt;
+		fav = L.favor;
+		HabitCall.tick(L, Snapshot.build(d, o, t + 61 * M), t + 61 * M, cfg, 0.5, true);
+		check(L.call == null && L.debt == debt && L.favor == fav && L.stats.callsMissed == 1, "a missed call ends without any penalty");
+		d.counters.get(idx).values.put(d0, 1.0);
+		ev = Engine.process(L, Snapshot.build(d, o, t + 70 * M), t + 70 * M, api);
+		h = find(ev, "habit");
+		check(h != null && h.callBonus == 0, "done after the window: the normal reward, no bonus");
+		// calls per day
+		Ledger L2 = new Ledger();
+		Engine.process(L2, Snapshot.build(d, o, mon), mon, api);
+		L2.nextCallAt = mon;
+		long u = mon;
+		int calls = 0;
+		Snapshot sd = Snapshot.build(d, o, mon);
+		for (int k = 0; k < 10; k++) {
+			u += 2 * 3600000L;
+			if (u > at(2026, 11, 2, 23)) break;
+			L2.call = null;
+			if (HabitCall.tick(L2, sd, u, cfg, 0.3, false) != null) calls++;
+		}
+		check(calls <= cfg.habitCallsPerDay, "at most 4 calls a day (" + calls + ")");
+		Ledger L3 = new Ledger();
+		L3.prefs.habitCalls = false;
+		L3.nextCallAt = 1;
+		check(HabitCall.tick(L3, sd, mon, cfg, 0.5, false) == null, "switched off: no calls");
 	}
 
 	static void potatoChecks() {

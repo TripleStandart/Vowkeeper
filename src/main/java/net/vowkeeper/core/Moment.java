@@ -42,7 +42,10 @@ public class Moment {
 				m.headline = "REDEEMED"; m.favor = e.favor; m.items = e.items;
 				m.sub = e.refund + " Debt refunded" + (e.items.isEmpty() ? "" : "  -  the Collector gave your items back");
 			}
-			case "habit" -> { m.headline = "HABIT KEPT"; m.favor = e.favor; m.streak = e.streak; m.sub = e.day; }
+			case "habit" -> {
+				m.headline = "HABIT KEPT"; m.favor = e.favor; m.streak = e.streak; m.sub = e.day;
+				if (e.callBonus > 0) m.bonuses.add("Habit call +" + e.callBonus);
+			}
 			case "levelup" -> {
 				m.headline = "LEVEL UP!"; m.title = "Diligence level " + e.level;
 				m.sub = "You are now " + e.title; m.cache = e.rarity;

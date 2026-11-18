@@ -1,4 +1,4 @@
-# Vowkeeper 1.8.0: Taskbound for Minecraft Java 26.3 (Fabric)
+# Vowkeeper 1.9.0: Taskbound for Minecraft Java 26.3 (Fabric)
 
 Your Super Productivity tasks and habits are your **vows**. Keep them and you earn Favor, Loot Caches and Boons. Break a graded one and the **Collector** takes a share of the ores and ingots you carry. Vowkeeper only ever *reads* from Super Productivity.
 
@@ -9,6 +9,16 @@ Sister mods: **Taskbound** (Vintage Story) and **Oathbound** (Luanti / Minecloni
 Ready-made jars are on the repository's **Releases** page (on GitHub: the repository's main page, "Releases" on the right). Each release says which Minecraft, Fabric Loader and Fabric API versions it needs. You only need to build it yourself if you want to change the code (see GETTING_STARTED.md).
 
 Every push to `main` is built and tested by GitHub Actions (`.github/workflows/build.yml`). When `mod_version` in `gradle.properties` changes, a release `vX.Y.Z` is published automatically with the jar, using that version's "What's new" section below as its notes.
+
+## What's new in 1.9.0
+
+- **Habit calls.** Now and then while you play (about every 45 minutes, at most 4 a day), one habit that's still open today is called: a toast, a chime, a line in the status panel with the time left, and a green "called" tag on the Habits tab.
+  - Do it within **60 minutes** and its reward is raised by **50 %** (shown as a "Habit call" chip in the reveal).
+  - If the time runs out, the call simply ends: nothing is lost beyond the bonus, and nothing is punished.
+  - The pick is random but weighted: harder habits (epic counts 4x easy), neglected habits (days since last done, or behind on a weekly/monthly goal) and habits due often (daily over monthly) are called more often. The habit called last time is less likely to be called again.
+  - No call in the first 10 minutes of a session, while a break is offered, or while a timer session runs. Un-logging a habit the same day opens its call again while the window lasts.
+  - Setup tab: "Habit calls" on/off. Numbers in `vowkeeper-server.json`: `habitCallEveryMin`, `habitCallWindowMin`, `habitCallBonusPct`, `habitCallsPerDay`. New deed: *On Call* (answer 15 calls).
+  - Works with Super Productivity's habits and with the own list's routines.
 
 ## What's new in 1.8.0
 
@@ -175,7 +185,7 @@ The rules from Oathbound 1.1.0–1.2.0 (design addendum 10):
 | Folder | What | Minecraft imports |
 | --- | --- | --- |
 | `src/main/java/net/vowkeeper/core` | The pure rule engine: `Grading`, `Days`, `SpData`, `Snapshot`, `Loot`, `Engine`, `Ledger`, `Moment`, `Shop`, `View`. A line-for-line port of Oathbound's Lua. | none |
-| `src/test/java/.../EngineChecks.java` | 207 checks: Oathbound 1.2.0's cases (adapted to the deadline rule above), the Potato Timer, plus anti-dodge, Ward, Reckoning cap, grade lock, rest day, Streak Shield, levels, loot, JSON, title escaping, weekday parsing and rollover | none |
+| `src/test/java/.../EngineChecks.java` | 221 checks: Oathbound 1.2.0's cases (adapted to the deadline rule above), the Potato Timer, plus anti-dodge, Ward, Reckoning cap, grade lock, rest day, Streak Shield, levels, loot, JSON, title escaping, weekday parsing and rollover | none |
 | `src/main/java/net/vowkeeper` | Server half: items and blocks, network, ledgers, Collector, effects, actions, night raids | yes |
 | `src/client/java/net/vowkeeper/client` | Client half: SP reader, HUD, Vowbook, reveals, cards | yes |
 

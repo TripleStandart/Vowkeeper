@@ -41,6 +41,11 @@ public class Config {
 	public int flowBonusPct = 25;
 	/** Vowkeeper's own list: minutes a vow must exist before it can be ticked off (0 = no wait) */
 	public int vowSettleMinutes = 10;
+	/** habit calls: minutes between calls (0 = never), the window to answer, the bonus in percent, calls per day */
+	public int habitCallEveryMin = 45;
+	public int habitCallWindowMin = 60;
+	public int habitCallBonusPct = 50;
+	public int habitCallsPerDay = 4;
 	/** Task Flow: Favor for an estimate that was spot on (a close one pays about half; a wrong one costs nothing) */
 	public int estBonus = 5;
 	/** Task Flow: Favor per task when every task of the flow is finished */
