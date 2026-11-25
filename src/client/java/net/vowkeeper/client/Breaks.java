@@ -33,8 +33,8 @@ final class Breaks {
 		if (mc.player == null || L == null || L.well == null || v == null || v.wellEvery == null) return;
 		if (ClientCompat.inputSeen(mc)) lastInput = now;
 		boolean here = ClientCompat.windowActive(mc) && now - lastInput < Wellness.IDLE_AFTER;
-		boolean hold = Pomodoro.active(L.pomo) || mc.screen instanceof BreakScreen || mc.screen instanceof PotatoLockScreen
-			|| mc.screen instanceof ReminderScreen;
+		boolean hold = Pomodoro.active(L.pomo) || PotatoLockScreen.locked()
+			|| now - BreakScreen.lastDrawn < 1000 || now - ReminderScreen.lastDrawn < 1000;
 		boolean[] on = {L.well.rest, L.well.move, L.well.eye};
 		String offered = Wellness.tick(clocks, dt, here, hold, v.wellEvery, v.wellSeconds, on, v.breakOfferMin);
 		if (offered != null) {

@@ -27,9 +27,13 @@ public class ReminderScreen extends Screen {
 	@Override
 	public boolean isPauseScreen() { return true; }
 
+	/** when this screen was last drawn (so other code can tell it is open) */
+	static long lastDrawn;
+
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
 		super.extractRenderState(graphics, mouseX, mouseY, delta);
+		lastDrawn = System.currentTimeMillis();
 		Gfx g = new Gfx(graphics);
 		ui.begin(mouseX, mouseY);
 		g.rect(0, 0, width, height, 0xE60E0C08);
