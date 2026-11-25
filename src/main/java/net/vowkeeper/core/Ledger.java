@@ -88,15 +88,8 @@ public class Ledger {
 
 	public static class Well {
 		public boolean eye = true, move = true, rest = true;
-		/** when each clock last started (session start, break taken, offer faded) */
-		public long eyeAt, moveAt, restAt;
-		/** the break being offered right now: null | "eye" | "move" | "rest" */
-		public String due;
-		public long dueSince, lastTick;
-		/** the last break offered and whether it was claimed (a claim may arrive after the offer faded, e.g. after a paused break) */
-		public String offered;
-		public long offeredAt;
-		public boolean claimed;
+		/** when each kind was last paid, and when this play session started (the clocks themselves run in the game window) */
+		public long eyePaid, movePaid, restPaid, since;
 	}
 
 	/** estimates made in the Vowbook for tasks that have none in SP (task id -> minutes); only used by the Task Flow */
@@ -158,6 +151,9 @@ public class Ledger {
 		public long snoozeUntil;
 		/** a task with subtasks: "yes" = reward the main task too, "no" = it's just the heading (null = not answered) */
 		public String parentPay;
+		/** a task with subtasks: how it counts. "steps" = only the main task (the subtasks are just steps),
+		 *  "parts" = each subtask on its own (the main task is just the heading), "both" = the subtasks and the main task */
+		public String count;
 		/** a promise to give it a date in SP */
 		public Plan plan;
 		/** its deadline passed before it had a grade: the miss waits for the player's rating */
@@ -285,6 +281,12 @@ public class Ledger {
 		if (awaiting == null) awaiting = new ArrayList<>();
 		if (askParent == null) askParent = new ArrayList<>();
 		if (prefs != null && prefs.parentMode == null) prefs.parentMode = "ask";
+		// before 1.10.0: "always" / "never" reward the main task, and per-task yes/no answers
+		if (prefs != null && "always".equals(prefs.parentMode)) prefs.parentMode = "both";
+		if (prefs != null && "never".equals(prefs.parentMode)) prefs.parentMode = "parts";
+		if (tasks != null) for (TaskRec r : tasks.values()) {
+			if (r != null && r.count == null && r.parentPay != null) r.count = r.parentPay.equals("yes") ? "both" : "parts";
+		}
 		if (grades == null) grades = new HashMap<>();
 		if (deeds == null) deeds = new LinkedHashMap<>();
 		if (stats == null) stats = new Stats();

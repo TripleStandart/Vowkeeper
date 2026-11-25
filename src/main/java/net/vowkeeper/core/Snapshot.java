@@ -29,6 +29,12 @@ public class Snapshot {
 		public String parent, parentTitle;
 		public int kids;
 		public boolean sub;
+		/** a subtask of a task where only the main task counts: never paid, punished or asked about */
+		public boolean step;
+		/** a subtask whose main task's way of counting isn't decided yet: it waits */
+		public boolean waitParent;
+		/** a task with subtasks: how it counts ("steps" | "parts" | "both"), or null while undecided */
+		public String count;
 		/** a subtask: its main task's real deadline (offered in "does it need a deadline?"), or null */
 		public Long parentDeadline;
 		public boolean done, needsGrade;
@@ -108,6 +114,30 @@ public class Snapshot {
 	}
 
 	/** the task, or a task above it, is a list or a note: marked in the Vowbook, or by a tag in SP */
+	/** how a task with subtasks counts: its own answer, or the setting; null = ask */
+	public static String countOf(SpData.Task t, Opts opts) {
+		Ledger.TaskRec r = opts.recs == null ? null : opts.recs.get(t.id);
+		if (r != null && r.count != null) return r.count;
+		if (r != null && r.parentPay != null) return r.parentPay.equals("yes") ? "both" : "parts";
+		String m = opts.parentMode;
+		return "steps".equals(m) || "parts".equals(m) || "both".equals(m) ? m : null;
+	}
+
+	/** {step, waitParent} for a subtask: a step when a task above it counts only itself; waits while one is undecided */
+	public static boolean[] stepOf(SpData.Task t, SpData data) { return stepOf(t, data, null); }
+
+	public static boolean[] stepOf(SpData.Task t, SpData data, Opts opts) {
+		boolean wait = false;
+		SpData.Task a = data.task(t.parent);
+		for (int depth = 0; a != null && depth < 6; depth++) {
+			String c = opts == null ? null : countOf(a, opts);
+			if ("steps".equals(c)) return new boolean[]{true, false};
+			if (c == null) wait = true;
+			a = data.task(a.parent);
+		}
+		return new boolean[]{false, wait};
+	}
+
 	public static boolean isNote(SpData.Task task, SpData data, Opts opts) {
 		SpData.Task t = task;
 		for (int depth = 0; t != null && depth < 6; depth++) {
@@ -226,6 +256,10 @@ public class Snapshot {
 			SpData.Task par = data.task(t.parent);
 			st.parentTitle = par == null ? null : par.title;
 			st.kids = data.kids(t.id);
+			boolean[] sw = stepOf(t, data, opts);
+			st.step = sw[0];
+			st.waitParent = sw[1];
+			st.count = st.kids > 0 ? countOf(t, opts) : null;
 			// minus 1 ms: a deadline at the end of a day (next day's rollover) belongs to that day, not the next
 			st.deadlineDay = dt.deadline == null ? null : Days.dayKey(dt.deadline - 1, opts.rollover, opts.zone);
 			st.grade = grade; st.est = t.est; st.spent = t.spent; st.prio = t.prio; st.project = t.project;

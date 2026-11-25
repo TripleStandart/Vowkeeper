@@ -131,8 +131,17 @@ public final class Actions {
 				} catch (Exception e) { deny(p, null); }
 			}
 			case "parent" -> {
-				// "was the main task work of its own?" 1 = yes, reward it too; 0 = no, it was just the heading
-				if (Engine.answerParent(L, arg, a.num() == 1)) ServerState.run(p, false);
+				// 1 = only the main task counts (subtasks are steps), 2 = each subtask (the main task is the heading), 3 = both
+				String count = a.num() == 1 ? "steps" : a.num() == 2 ? "parts" : a.num() == 3 ? "both" : null;
+				java.util.List<String> family = new java.util.ArrayList<>();
+				if (d.data != null) {
+					family.add(arg);
+					for (int i = 0; i < family.size(); i++) for (net.vowkeeper.core.SpData.Task t : d.data.tasks) if (family.get(i).equals(t.parent) && !family.contains(t.id)) family.add(t.id);
+					family.remove(arg);
+				}
+				String err = count == null ? "?" : Engine.answerParent(L, arg, count, family);
+				if (err != null) { deny(p, err); return; }
+				if (ServerState.own(d)) ServerState.runOwn(p); else ServerState.run(p, false);
 			}
 			case "break_done" -> {
 				int got = net.vowkeeper.core.Wellness.done(L, arg, System.currentTimeMillis(), ServerState.cfg);
@@ -144,9 +153,8 @@ public final class Actions {
 						Engine.grantDeed(L, "fresh_air", System.currentTimeMillis(), ev);
 						if (!ev.isEmpty()) ServerState.handleEvents(p, d, ev, false);
 					}
-				}
+				} else ServerState.toast(p, "Break done. This kind was paid a short while ago, so no Favor this time.", 0xFF9A8F74, "minecraft:clock");
 			}
-			case "break_skip" -> net.vowkeeper.core.Wellness.notNow(L, System.currentTimeMillis(), ServerState.cfg);
 			case "ware_add" -> wareAdd(p, arg);
 			case "ware_remove" -> wareRemove(p, arg);
 			case "snooze" -> Engine.snooze(L, arg, Math.max(1, Math.min(60, a.num())), System.currentTimeMillis());
@@ -162,7 +170,7 @@ public final class Actions {
 				if (arg.equals("chat")) L.prefs.chat = a.num() != 0;
 				if (arg.equals("parentMode")) {
 					// finished tasks with subtasks: 0 = ask each time, 1 = always reward the main task, 2 = never
-					L.prefs.parentMode = a.num() == 1 ? "always" : a.num() == 2 ? "never" : "ask";
+					L.prefs.parentMode = a.num() == 1 ? "steps" : a.num() == 2 ? "parts" : a.num() == 3 ? "both" : "ask";
 					ServerState.run(p, false);
 				}
 				if (arg.equals("lang")) L.prefs.lang = a.num() == 1 ? "de" : "en";

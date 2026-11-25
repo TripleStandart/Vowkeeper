@@ -32,9 +32,9 @@ public class View {
 	/** Favor one 25-minute Potato Timer session pays, and how many sessions can still pay today */
 	public int pomoReward, pomoLeftToday;
 	public int flowBonusPct, estBonus, flowFinish;
-	/** the break on offer (see ledger.well.due): how long it takes, what it pays, what to do */
-	public int breakSeconds, breakReward, breakOfferMin;
-	public String breakTitle, breakAdvice;
+	/** break reminders, per kind (index: rest, move, eye; see Wellness.KINDS): minutes between, length, pay; how long an offer stays */
+	public int[] wellEvery = new int[3], wellSeconds = new int[3], wellReward = new int[3];
+	public int breakOfferMin;
 	/** wares the player added to the Altar (any item, also from other mods) */
 	public List<Shop.Custom> customWares = new ArrayList<>();
 	/** this player may add and remove custom wares */
@@ -56,6 +56,12 @@ public class View {
 		/** it has waited for an answer to "does it need a deadline?" for driftDays or more */
 		public boolean drifting;
 		public boolean promised;
+		/** a step of a task where only the main task counts; a subtask waiting for its main task's decision */
+		public boolean step, waitParent;
+		/** a task with subtasks: how it counts ("steps" | "parts" | "both", null = undecided); its steps done / all */
+		public String count;
+		public int stepsDone, stepsTotal;
+		public String parentId;
 		/** a subtask (of parentTitle); kids = how many subtasks it has itself */
 		public boolean sub;
 		public String parentTitle;
@@ -132,11 +138,11 @@ public class View {
 		v.estBonus = cfg.estBonus;
 		v.flowFinish = cfg.flowFinish;
 		v.breakOfferMin = cfg.breakOfferMin;
-		if (L.well != null && L.well.due != null) {
-			v.breakSeconds = Wellness.seconds(cfg, L.well.due);
-			v.breakReward = Wellness.reward(cfg, L.well.due);
-			v.breakTitle = Wellness.title(L.well.due);
-			v.breakAdvice = Wellness.advice(cfg, L.well.due);
+		for (int i = 0; i < 3; i++) {
+			String k = Wellness.KINDS[i];
+			v.wellEvery[i] = Wellness.everyMin(cfg, k);
+			v.wellSeconds[i] = Wellness.seconds(cfg, k);
+			v.wellReward[i] = Wellness.reward(cfg, k);
 		}
 		v.pomoLeftToday = L.pomo != null && String.valueOf(now / Days.DAY).equals(L.pomo.day) ? Math.max(0, cfg.pomoDailyCap - L.pomo.rewardedToday) : cfg.pomoDailyCap;
 		v.shares = new double[6];
@@ -176,11 +182,18 @@ public class View {
 			r.parentTitle = par == null ? null : par.title;
 			r.kids = data.kids(t.id);
 			r.askParent = L.askParent.contains(t.id);
-			String pm = L.prefs.parentMode;
-			r.heading = r.kids > 0 && (rec != null && rec.parentPay != null ? rec.parentPay.equals("no") : "never".equals(pm))
-				&& (rec == null || (!rec.missed && !rec.missPending));
-			if (r.heading || r.askParent) r.needsGrade = false;
+			r.parentId = t.parent;
+			boolean[] sw = Snapshot.stepOf(t, data, opts);
+			r.step = sw[0];
+			r.waitParent = sw[1];
+			r.count = r.kids > 0 ? Snapshot.countOf(t, opts) : null;
+			if ("steps".equals(r.count)) {
+				for (SpData.Task k : data.tasks) if (t.id.equals(k.parent)) { r.stepsTotal++; if (k.done) r.stepsDone++; }
+			}
+			r.heading = r.kids > 0 && "parts".equals(r.count) && (rec == null || (!rec.missed && !rec.missPending));
+			if (r.heading || (r.askParent && t.done)) r.needsGrade = false;
 			if (r.heading) r.reward = 0;
+			if (r.step || r.waitParent) { r.needsGrade = false; r.reward = 0; r.penalty = 0; r.bounty = false; r.fortune = false; }
 			if (note) {
 				// a list or a note: kept in its own section, never paid, punished or asked about
 				if (t.done) continue;
@@ -188,7 +201,7 @@ public class View {
 			} else if (t.done) {
 				r.group = "done";
 				if (t.doneOn != null && t.doneOn < now - 2 * Days.DAY && !L.awaiting.contains(t.id) && !r.askParent) continue; // the Done list shows the last two days
-			} else if (dl != null) {
+			} else if (dl != null && !r.step) {
 				r.deadline = dl[0];
 				r.grace = dl[1];
 				long due = dl[0] + dl[1];
@@ -208,6 +221,18 @@ public class View {
 		v.rows.sort(Comparator.<Row>comparingInt(r -> groupOrder(r.group))
 			.thenComparingLong(r -> r.deadline != null ? r.deadline : r.planned != null ? r.planned : Long.MAX_VALUE)
 			.thenComparing(r -> r.title));
+		// steps go right below their main task (same group), in their own order
+		List<Row> steps = new ArrayList<>();
+		for (Row r : v.rows) if (r.step && !"note".equals(r.group)) steps.add(r);
+		if (!steps.isEmpty()) {
+			v.rows.removeAll(steps);
+			for (int i = 0; i < v.rows.size(); i++) {
+				Row p = v.rows.get(i);
+				int at = i + 1;
+				for (Row st : steps) if (p.id.equals(st.parentId) && !v.rows.contains(st)) { st.group = p.group; v.rows.add(at++, st); }
+			}
+			for (Row st : steps) if (!v.rows.contains(st)) v.rows.add(st);
+		}
 		for (Row r : v.rows) {
 			if (!r.done && r.deadline != null && r.deadline + r.grace > now) {
 				if (v.next == null || r.deadline + r.grace < v.next.deadline + v.next.grace) v.next = r;

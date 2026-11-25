@@ -9,6 +9,7 @@ import net.vowkeeper.core.Days;
 import net.vowkeeper.core.Grading;
 import net.vowkeeper.core.Ledger;
 import net.vowkeeper.core.View;
+import net.vowkeeper.core.Wellness;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -57,7 +58,7 @@ public final class Hud {
 		if (!"hidden".equals(cfg.hudPosition)) panel(g, mc, w, h, cfg, L);
 		toasts(g, mc, w);
 		breakCard(g, w, L);
-		boolean breakShown = L != null && ClientState.view != null && L.well != null && L.well.due != null && ClientState.view.breakTitle != null;
+		boolean breakShown = L != null && ClientState.view != null && Breaks.offered() != null;
 		Reminders.hudCard(g, w, breakShown ? 74 : 30);
 	}
 
@@ -67,23 +68,26 @@ public final class Hud {
 	 */
 	static void breakCard(Gfx g, int sw, Ledger L) {
 		View v = ClientState.view;
-		if (L == null || v == null || L.well == null || L.well.due == null || v.breakTitle == null) return;
-		long now = ClientState.now();
+		String kind = Breaks.offered();
+		int i = Breaks.index();
+		if (L == null || v == null || kind == null || i < 0) return;
+		long now = System.currentTimeMillis();
 		long total = Math.max(1, v.breakOfferMin * 60000L);
-		long left = L.well.dueSince + total - now;
+		long left = total - Breaks.clocks.shown;
 		if (left <= 0) return;
-		String take = "[" + keyName(VowkeeperClient.BREAK_KEY) + "] take it: +" + v.breakReward + " Favor";
+		String title = Wellness.title(kind), advice = Wellness.advice(kind, v.wellSeconds[i]);
+		String take = "[" + keyName(VowkeeperClient.BREAK_KEY) + "] take it: +" + v.wellReward[i] + " Favor";
 		String skip = "[" + keyName(VowkeeperClient.SKIP_KEY) + "] not now";
 		int bw = Math.min(sw - 20, Math.max(230, g.width(take) + g.width(skip) + 52));
 		int bh = 38, x = (sw - bw) / 2, y = 30;
-		float in = Math.min(1f, (now - L.well.dueSince) / 400f);
+		float in = Math.min(1f, (now - Breaks.offeredAt) / 400f);
 		y -= (int) ((1 - in) * 20);
 		g.rect(x, y, bw, bh, 0xD0141C14);
 		g.rect(x, y, bw, 1, GREEN);
-		String icon = switch (L.well.due) { case "rest" -> "minecraft:white_bed"; case "move" -> "minecraft:leather_boots"; default -> "minecraft:spyglass"; };
+		String icon = switch (kind) { case "rest" -> "minecraft:white_bed"; case "move" -> "minecraft:leather_boots"; default -> "minecraft:spyglass"; };
 		g.item(icon, x + 5f, y + 5f, 16);
-		g.text(v.breakTitle, x + 26, y + 4, GREEN);
-		g.text(g.fit(v.breakAdvice, bw - 32), x + 26, y + 14, PARCH, false);
+		g.text(title, x + 26, y + 4, GREEN);
+		g.text(g.fit(advice, bw - 32), x + 26, y + 14, PARCH, false);
 		g.text(take, x + 26, y + 25, GOLD, false);
 		g.textRight(skip, x + bw - 6, y + 25, DIM, false);
 		// the offer fades by itself; ignoring it costs nothing
@@ -234,7 +238,7 @@ public final class Hud {
 		for (var m : L.moments) { if (m.bad()) bad++; else good++; }
 		if (good > 0) return new String[]{(good == 1 ? "Reward waiting!" : good + " rewards waiting!") + "  [K]", "FFFFD86A", "minecraft:chest", "pulse"};
 		if (bad > 0) return new String[]{"Something happened...  [K]", "FFEF7A68", "minecraft:wither_rose", "pulse"};
-		if (!L.askParent.isEmpty()) return new String[]{"Finished a task with subtasks: one question  [K]", "FFFFD86A", "minecraft:bundle", "pulse"};
+		if (!L.askParent.isEmpty()) return new String[]{"A task with subtasks: how does it count?  [K]", "FFFFD86A", "minecraft:bundle", "pulse"};
 		if (!L.awaiting.isEmpty()) {
 			boolean pending = false;
 			for (String id : L.awaiting) { Ledger.TaskRec r = L.tasks.get(id); if (r != null && r.missPending) pending = true; }

@@ -55,7 +55,7 @@ public class BreakScreen extends Screen {
 			g.bar(cx - bw / 2, cy + 30, bw, 6, 1 - left / (double) total, 0xFF8FD27A, 0xFF203020);
 			g.textCentered(minecraft != null && minecraft.isPaused() ? "The game is paused. Nothing can happen to you."
 				: "The world keeps running here, so stand somewhere safe.", cx, cy + 44, 0xFF9A8F74, false);
-			ui.button(g, cx - 60, cy + 62, 120, "Back to the game", true, this::onClose, "Leave without the reward. The reminder stays for a few minutes.");
+			ui.button(g, cx - 60, cy + 62, 120, "Back to the game", true, this::onClose, "Leave without the reward. This kind of reminder comes again at its usual time.");
 		} else {
 			g.textScaledCentered("Welcome back!", cx, cy, 2f, 0xFFFFD86A, true);
 			ui.button(g, cx - 70, cy + 34, 140, "Claim +" + reward + " Favor", true, this::claim, "Thanks for looking after yourself.");

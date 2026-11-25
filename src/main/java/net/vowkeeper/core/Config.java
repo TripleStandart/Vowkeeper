@@ -5,7 +5,7 @@ import java.util.Map;
 
 /** Rule settings (saved as config/vowkeeper-server.json by the adapter). Same defaults as Oathbound. */
 public class Config {
-	/** settings-file version, for upgrading old files (2 = Vowkeeper 1.1.0) */
+	/** settings-file version, for upgrading old files (2 = Vowkeeper 1.1.0, 3 = 1.10.0) */
 	public int version;
 	public boolean punishments = true;
 	public boolean collector = true;
@@ -30,9 +30,9 @@ public class Config {
 	/** most "does it need a date?" questions per opening of the Vowbook */
 	public int driftAsks = 3;
 	// break reminders while playing: how often (minutes of play), how long (seconds), Favor for taking one
-	public int eyeEveryMin = 20, eyeSeconds = 20, eyeReward = 2;
-	public int moveEveryMin = 45, moveSeconds = 120, moveReward = 4;
-	public int restEveryMin = 120, restSeconds = 600, restReward = 10;
+	public int eyeEveryMin = 20, eyeSeconds = 20, eyeReward = 3;
+	public int moveEveryMin = 45, moveSeconds = 120, moveReward = 8;
+	public int restEveryMin = 120, restSeconds = 600, restReward = 15;
 	/** minutes a break offer stays up before it fades by itself */
 	public int breakOfferMin = 5;
 	/** Favor for one finished 25-minute Potato Timer session (other lengths scale with it) */
@@ -81,6 +81,14 @@ public class Config {
 			// 1.1.0: untagged tasks count as easy, so the Collector takes the easy share for them too
 			if (collectorShares != null && collectorShares.length >= 3 && collectorShares[0] == 0) collectorShares[0] = collectorShares[2];
 			version = 2;
+			changed = true;
+		}
+		if (version < 3) {
+			// 1.10.0: breaks pay more (only where the old defaults were never changed)
+			if (eyeReward == 2) eyeReward = 3;
+			if (moveReward == 4) moveReward = 8;
+			if (restReward == 10) restReward = 15;
+			version = 3;
 			changed = true;
 		}
 		return changed;

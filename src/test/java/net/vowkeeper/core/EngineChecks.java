@@ -903,54 +903,92 @@ public final class EngineChecks {
 		check(Pomodoro.clock(24 * M + 59000).equals("24:59"), "timer text");
 	}
 
-	/** break reminders while playing */
+	/** break reminders while playing: three clocks in the game window, each on its own */
+	static final int[] WELL_EVERY = {120, 45, 20}, WELL_SECS = {600, 120, 20};
+
+	/** runs the clocks for some minutes in 5-second steps; returns "minute:kind" for every offer */
+	static java.util.List<String> wellRun(Wellness.Clocks c, double fromMin, double minutes, boolean here, boolean hold, boolean[] on, String answer) {
+		java.util.List<String> got = new java.util.ArrayList<>();
+		long steps = Math.round(minutes * 12);
+		for (long k = 1; k <= steps; k++) {
+			String o = Wellness.tick(c, 5000, here, hold, WELL_EVERY, WELL_SECS, on, 5);
+			if (o != null) {
+				got.add(Math.round(fromMin + k / 12.0) + ":" + o);
+				if ("take".equals(answer)) Wellness.take(c, o);
+			}
+		}
+		return got;
+	}
+
 	static void wellnessChecks() {
+		boolean[] all = {true, true, true};
+		// ignoring every offer: eye at 20, the get-up break still at 45 (its clock is its own)
+		Wellness.Clocks c = new Wellness.Clocks();
+		java.util.List<String> got = wellRun(c, 0, 50, true, false, all, null);
+		check(got.size() >= 2 && got.get(0).equals("20:eye"), "eye break offered after 20 minutes at the screen: " + got);
+		check(got.contains("45:move"), "the get-up break comes at 45 minutes even though eye offers faded meanwhile: " + got);
+		// taking every eye break doesn't move the get-up clock
+		c = new Wellness.Clocks();
+		got = wellRun(c, 0, 50, true, false, all, "take");
+		check(got.contains("20:eye") && got.contains("40:eye") && got.contains("45:move"), "eye breaks taken at 20 and 40, get-up still at 45: " + got);
+		// two due at once: the bigger first, the other right after
+		c = new Wellness.Clocks();
+		c.played[1] = 45 * 60000L;
+		c.played[2] = 20 * 60000L;
+		String first = Wellness.tick(c, 5000, true, false, WELL_EVERY, WELL_SECS, all, 5);
+		Wellness.take(c, first);
+		String second = Wellness.tick(c, 5000, true, false, WELL_EVERY, WELL_SECS, all, 5);
+		check("move".equals(first) && "eye".equals(second), "both due: get-up offered first, then the eye break (not reset by the walk)");
+		// time away: only counts as a break of the kinds it's long enough for
+		c = new Wellness.Clocks();
+		wellRun(c, 0, 15, true, false, all, null);
+		wellRun(c, 15, 3, false, false, all, null);
+		check(c.played[2] == 0 && c.played[1] == 15 * 60000L && c.played[0] == 15 * 60000L, "3 minutes away: rests the eyes only, the other clocks keep their 15 minutes");
+		wellRun(c, 18, 2, true, false, all, null);
+		wellRun(c, 20, 1.4, false, false, all, null);
+		check(c.played[2] == 2 * 60000L, "a short time away (under 2 minutes) neither counts nor resets anything");
+		wellRun(c, 21.4, 6, false, false, all, null);
+		check(c.played[1] == 0 && c.played[0] == 17 * 60000L, "6 minutes away also counts as getting up; the long-break clock keeps its time");
+		// a jump (game froze, computer slept) counts as away
+		c = new Wellness.Clocks();
+		wellRun(c, 0, 10, true, false, all, null);
+		Wellness.tick(c, 30 * 60000L, true, false, WELL_EVERY, WELL_SECS, all, 5);
+		check(c.played[0] == 0 && c.played[2] == 0, "30 minutes of nothing between two ticks counts as a break, not as play");
+		// hold (timer session): nothing offered, the clocks keep going, the offer comes afterwards
+		c = new Wellness.Clocks();
+		got = wellRun(c, 0, 30, true, true, all, null);
+		check(got.isEmpty() && c.played[2] == 30 * 60000L, "no offers while a timer session runs, the clocks keep counting");
+		got = wellRun(c, 30, 1, true, false, all, null);
+		check(got.contains("30:eye"), "the held eye break is offered when the session ends: " + got);
+		// "not now": offered again 15 minutes (at the screen) later; switched off: never
+		c = new Wellness.Clocks();
+		boolean[] noEye = {true, true, false};
+		got = wellRun(c, 0, 45, true, false, noEye, null);
+		check(got.equals(java.util.List.of("45:move")), "with eye breaks off, only the get-up break, at 45 minutes: " + got);
+		Wellness.notNow(c, 45);
+		got = wellRun(c, 45, 16, true, false, noEye, null);
+		check(got.equals(java.util.List.of("60:move")), "\"not now\" asks again 15 minutes later: " + got);
+		c = new Wellness.Clocks();
+		got = wellRun(c, 0, 200, true, false, new boolean[]{false, false, false}, null);
+		check(got.isEmpty(), "all three switched off: no reminders");
+		// paying, on the server
 		Config cfg = new Config();
 		Ledger L = new Ledger();
 		long t = at(2026, 11, 2, 10), M = 60000L;
 		Wellness.sessionStart(L, t);
-		boolean offered = false;
-		for (int i = 1; i <= 19; i++) offered |= Wellness.tick(L, t + i * M, cfg, false);
-		check(!offered && L.well.due == null, "no reminder in the first 19 minutes");
-		check(Wellness.tick(L, t + 20 * M, cfg, false) && "eye".equals(L.well.due), "eye break offered after 20 minutes");
-		check(Wellness.done(L, "move", t + 20 * M, cfg) == 0, "only the offered break can be claimed");
-		check(Wellness.done(L, "eye", t + 21 * M, cfg) == 2 && L.favor == 2 && L.well.due == null, "taking it pays 2 Favor");
-		// ignoring costs nothing: the offer fades after 5 minutes
-		for (int i = 22; i <= 41; i++) Wellness.tick(L, t + i * M, cfg, false);
-		check("eye".equals(L.well.due), "offered again 20 minutes later");
-		int fav = L.favor, debt = L.debt;
-		for (int i = 42; i <= 44; i++) Wellness.tick(L, t + i * M, cfg, false);
-		check("eye".equals(L.well.due) || "move".equals(L.well.due) || L.well.due == null, "offer still pending or faded");
-		for (int i = 45; i <= 47; i++) Wellness.tick(L, t + i * M, cfg, false);
-		check(L.favor == fav && L.debt == debt, "an ignored reminder never costs anything");
-		// the get-up break comes at 45 minutes and counts as an eye break too
-		Ledger L2 = new Ledger();
-		L2.well.eye = false;
-		Wellness.sessionStart(L2, t);
-		boolean got = false;
-		for (int i = 1; i <= 45; i++) got |= Wellness.tick(L2, t + i * M, cfg, false);
-		check(got && "move".equals(L2.well.due), "with eye breaks off, the get-up break comes at 45 minutes");
-		Wellness.notNow(L2, t + 45 * M, cfg);
-		boolean early = false, later = false;
-		for (int i = 46; i <= 59; i++) early |= Wellness.tick(L2, t + i * M, cfg, false);
-		for (int i = 60; i <= 61; i++) later |= Wellness.tick(L2, t + i * M, cfg, false);
-		check(!early && later, "\"not now\" asks again 15 minutes later");
-		check(Wellness.done(L2, "move", t + 62 * M, cfg) == 4 && L2.well.eyeAt == t + 62 * M, "a walk pays 4 and rests the eyes too");
-		// all off: never asked; Potato Timer running: never asked; a long pause counts as a break
-		Ledger L3 = new Ledger();
-		L3.well.eye = L3.well.move = L3.well.rest = false;
-		Wellness.sessionStart(L3, t);
-		boolean any = false;
-		for (int i = 1; i <= 200; i++) any |= Wellness.tick(L3, t + i * M, cfg, false);
-		check(!any, "all three switched off: no reminders");
-		Ledger L4 = new Ledger();
-		Wellness.sessionStart(L4, t);
-		for (int i = 1; i <= 60; i++) any |= Wellness.tick(L4, t + i * M, cfg, true);
-		check(!any && L4.well.due == null, "no reminders while a Potato Timer flow runs");
-		Ledger L5 = new Ledger();
-		Wellness.sessionStart(L5, t);
-		for (int i = 1; i <= 18; i++) Wellness.tick(L5, t + i * M, cfg, false);
-		check(!Wellness.tick(L5, t + 40 * M, cfg, false) && L5.well.eyeAt == t + 40 * M, "the game standing still for 22 minutes counts as a break");
+		check(Wellness.done(L, "eye", t + 5 * M, cfg) == 0, "no eye break paid 5 minutes after joining");
+		check(Wellness.done(L, "eye", t + 20 * M, cfg) == 3 && L.favor == 3, "an eye break pays 3 Favor");
+		check(Wellness.done(L, "eye", t + 25 * M, cfg) == 0, "the same kind again 5 minutes later: not paid");
+		check(Wellness.done(L, "move", t + 25 * M, cfg) == 8, "a get-up break pays 8, whatever the eye breaks did");
+		check(Wellness.done(L, "eye", t + 31 * M, cfg) == 3, "eye breaks are paid again after 10 minutes");
+		check(Wellness.done(L, "rest", t + 60 * M, cfg) == 15, "a long break pays 15");
+		L.well.move = false;
+		check(Wellness.done(L, "move", t + 200 * M, cfg) == 0, "a kind that's switched off isn't paid");
+		check(Wellness.done(L, "nap", t + 200 * M, cfg) == 0, "an unknown kind isn't paid");
+		// old settings files: the old default rewards are raised, changed ones are kept
+		Config old = new Config();
+		old.version = 2; old.eyeReward = 2; old.moveReward = 4; old.restReward = 12;
+		check(old.upgrade() && old.eyeReward == 3 && old.moveReward == 8 && old.restReward == 12 && old.version == 3, "settings upgrade raises old default break rewards only");
 	}
 
 	static SpData.Task task(String id, String title, String parent, boolean done, long doneOn, String extra) {
@@ -982,10 +1020,17 @@ public final class EngineChecks {
 		Snapshot s0 = Snapshot.build(d, o, t);
 		check(s0.tasks.size() == 4 && s0.tasks.get(1).sub && s0.tasks.get(0).kids == 2 && s0.tasks.get(2).kids == 1, "subtasks (and their subtasks) are tasks too");
 		check(s0.tasks.get(3).grade == 0 && s0.tasks.get(3).needsGrade, "a subtask is rated on its own (it doesn't take its main task's difficulty)");
+		Engine.process(L, Snapshot.build(d, o, t), t, api);
+		check(L.askParent.contains("P") && !L.askParent.contains("S2"), "a task with subtasks is asked about early (a nested one after its main task)");
 		o.grades.put("S2a", 2);
 		t += 60000;
 		d.tasks.set(1, task("S1", "Outline", "P", true, t, null));
 		List<Event> ev = Engine.process(L, Snapshot.build(d, o, t), t, api);
+		check(doneEvents(ev, "S1") == 0 && !L.awaiting.contains("S1"), "while undecided, a finished subtask waits (no rating question yet)");
+		check(Engine.answerParent(L, "P", "both", List.of("S1", "S2", "S2a")) == null, "answered for the main task");
+		Engine.process(L, Snapshot.build(d, o, t), t, api);
+		check(L.askParent.contains("S2") && Engine.answerParent(L, "S2", "parts", List.of("S2a")) == null, "then the nested task with subtasks is asked about");
+		ev = Engine.process(L, Snapshot.build(d, o, t), t, api);
 		check(doneEvents(ev, "S1") == 0 && L.awaiting.contains("S1"), "a finished subtask without a difficulty waits for its rating");
 		o.grades.put("S1", 3);
 		ev = Engine.process(L, Snapshot.build(d, o, t), t, api);
@@ -994,25 +1039,61 @@ public final class EngineChecks {
 		d.tasks.set(3, task("S2a", "Draft intro", "S2", true, t, null));
 		ev = Engine.process(L, Snapshot.build(d, o, t), t, api);
 		check(doneEvents(ev, "S2a") == 1, "a subtask of a subtask pays");
-		// the whole tree is finished: the two tasks that have subtasks are asked about
+		// the whole tree is finished: "both" pays the main task too, "parts" makes it the heading
 		t += 60000;
 		d.tasks.set(2, task("S2", "Draft", "P", true, t, null));
 		d.tasks.set(0, task("P", "Write thesis chapter", null, true, t, hard));
-		int fav = L.favor;
 		ev = Engine.process(L, Snapshot.build(d, o, t), t, api);
-		check(doneEvents(ev, "P") == 0 && doneEvents(ev, "S2") == 0 && L.askParent.contains("P") && L.askParent.contains("S2") && L.favor == fav,
-			"finished tasks with subtasks wait for the answer: work of its own?");
-		Engine.answerParent(L, "P", false);
-		Engine.answerParent(L, "S2", true);
-		o.grades.put("S2", 3);
-		ev = Engine.process(L, Snapshot.build(d, o, t + 1000), t + 1000, api);
-		check(doneEvents(ev, "P") == 0 && L.tasks.get("P").rewarded && doneEvents(ev, "S2") == 1 && L.askParent.isEmpty(),
-			"\"just the heading\" pays nothing, \"work of its own\" pays");
+		check(doneEvents(ev, "P") == 1 && doneEvents(ev, "S2") == 0 && L.tasks.get("S2").rewarded && L.askParent.isEmpty(),
+			"\"both\": the main task pays too; \"each subtask\": the main task is the heading and pays nothing");
+		check(Engine.answerParent(L, "P", "steps", List.of("S1", "S2", "S2a")) != null, "once something was paid, the way it counts can't change");
+
+		// only the main task counts: subtasks are steps
+		{
+			Ledger Ls = new Ledger();
+			Snapshot.Opts os = opts0();
+			os.recs = Ls.tasks;
+			os.graceMin = 0;
+			long a = at(2026, 11, 2, 10);
+			SpData ds = new SpData();
+			ds.tags.put("h", "hard");
+			ds.tasks.add(task("Q", "Clean the flat", null, false, 0, hard + ",\"deadlineWithTime\":" + (a + 86400000L)));
+			ds.tasks.add(task("Q1", "Kitchen", "Q", false, 0, null));
+			ds.tasks.add(task("Q2", "Bathroom", "Q", false, 0, null));
+			ds.tasks.add(task("Q2a", "Mirror", "Q2", false, 0, null));
+			Engine.process(Ls, Snapshot.build(ds, os, a), a, api);
+			check(Engine.answerParent(Ls, "Q", "steps", List.of("Q1", "Q2", "Q2a")) == null, "answered: only the main task");
+			Snapshot ss = Snapshot.build(ds, os, a);
+			check(ss.tasks.get(1).step && ss.tasks.get(3).step && !ss.tasks.get(0).step && "steps".equals(ss.tasks.get(0).count), "its subtasks (at any depth) are steps");
+			ds.tasks.set(1, task("Q1", "Kitchen", "Q", true, a + 60000, null));
+			int favS = Ls.favor;
+			List<Event> es = Engine.process(Ls, Snapshot.build(ds, os, a + 60000), a + 60000, api);
+			check(doneEvents(es, "Q1") == 0 && Ls.favor == favS && !Ls.awaiting.contains("Q1") && !Ls.askParent.contains("Q2"), "a finished step pays nothing and asks nothing");
+			View vs = View.build(Ls, ds, os, new Config(), a + 60000, gr -> View.Stake.NONE);
+			View.Row qr = vs.row("Q");
+			int qi = vs.rows.indexOf(qr);
+			check(qr != null && qr.stepsTotal == 2 && qr.stepsDone == 1 && vs.row("Q2").step && vs.row("Q2").reward == 0, "the main task shows its steps (1 of 2)");
+			check(qi >= 0 && vs.rows.indexOf(vs.row("Q2")) > qi && vs.rows.indexOf(vs.row("Q2")) <= qi + 3, "steps are listed right below their main task");
+			long late = a + 2 * 86400000L;
+			os.grades.put("Q", 4);
+			es = Engine.process(Ls, Snapshot.build(ds, os, late), late, api);
+			int mq = 0, ms = 0;
+			for (Event e : es) if (e.kind.equals("miss")) { if ("Q".equals(e.task)) mq++; else ms++; }
+			check(mq == 1 && ms == 0, "only the main task can be missed");
+			Ledger Lp = new Ledger();
+			os.recs = Lp.tasks;
+			Engine.process(Lp, Snapshot.build(ds, os, a), a, api);
+			Engine.answerParent(Lp, "Q", "steps", List.of("Q1", "Q2", "Q2a"));
+			ds.tasks.set(0, task("Q", "Clean the flat", null, true, a + 120000, hard));
+			es = Engine.process(Lp, Snapshot.build(ds, os, a + 120000), a + 120000, api);
+			check(doneEvents(es, "Q") == 1, "the main task pays when it's finished");
+		}
 		// deadlines for subtasks: asked like any task; "yes" can take over the main task's deadline
 		{
 			Ledger Ld = new Ledger();
 			Snapshot.Opts od = opts0();
 			od.recs = Ld.tasks;
+			od.parentMode = "both";
 			od.graceMin = 0;
 			long a = at(2026, 11, 2, 10);
 			SpData dd = new SpData();
@@ -1044,8 +1125,8 @@ public final class EngineChecks {
 			check(doneEvents(Engine.process(Ld, Snapshot.build(dd, od, week + 1000), week + 1000, api), "G1") == 0, "items of a tagged list are never paid");
 		}
 
-		// the setting: always reward the main task / never
-		for (String mode : new String[]{"always", "never"}) {
+		// the setting: both count / each subtask (main task = heading) / only the main task
+		for (String mode : new String[]{"both", "parts", "steps"}) {
 			Ledger L2 = new Ledger();
 			Snapshot.Opts o2 = opts0();
 			o2.recs = L2.tasks;
@@ -1061,8 +1142,8 @@ public final class EngineChecks {
 			d2.tasks.set(0, task("A", "Main", null, true, u, hard));
 			d2.tasks.set(1, task("B", "Part", "A", true, u, null));
 			List<Event> e2 = Engine.process(L2, Snapshot.build(d2, o2, u), u, api);
-			check(doneEvents(e2, "B") == 1 && doneEvents(e2, "A") == (mode.equals("always") ? 1 : 0) && L2.askParent.isEmpty(),
-				"setting \"" + mode + "\": the main task is " + (mode.equals("always") ? "paid" : "not paid") + " without asking");
+			check(doneEvents(e2, "B") == (mode.equals("steps") ? 0 : 1) && doneEvents(e2, "A") == (mode.equals("parts") ? 0 : 1) && L2.askParent.isEmpty(),
+				"setting \"" + mode + "\": decided without asking");
 		}
 
 		// a world from before 1.4.0: subtasks finished earlier are history; a note's subtasks are never paid

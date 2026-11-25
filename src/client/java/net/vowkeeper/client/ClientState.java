@@ -119,6 +119,7 @@ public final class ClientState {
 	public static void syncSoon() { nextPoll = 0; }
 
 	public static void onJoin() {
+		Breaks.reset();
 		sessionFirst = true;
 		helloSent = false;
 		langSent = null;

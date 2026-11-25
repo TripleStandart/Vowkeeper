@@ -476,6 +476,24 @@ public final class Engine {
 			return;
 		}
 
+		// a step of a task where only the main task counts: never paid, punished or asked about
+		if (t.step) {
+			r.plan = null; r.undatedSince = 0; r.snoozeUntil = 0; r.missPending = false; r.carried = null;
+			L.awaiting.remove(t.id);
+			return;
+		}
+		// its main task's way of counting isn't decided yet: wait (the Vowbook asks about the main task)
+		if (t.waitParent) {
+			L.awaiting.remove(t.id);
+			L.askParent.remove(t.id); // asked about once the task above it is decided
+			return;
+		}
+		// a task with subtasks: the Vowbook asks early how it counts (only the main task, each subtask, or both)
+		if (!t.done) {
+			if (t.kids > 0 && t.count == null) { if (!L.askParent.contains(t.id)) L.askParent.add(t.id); }
+			else L.askParent.remove(t.id);
+		}
+
 		// has the player said whether this needs a deadline? (SP's own deadline field is an answer too)
 		if (t.done || t.explicit || r.kind != null) {
 			r.undatedSince = 0; r.snoozeUntil = 0;
@@ -522,20 +540,17 @@ public final class Engine {
 		int penalty = t.deadline != null ? Grading.penalty(pgrade, Grading.weight(pgrade, t.est, t.spent, t.prio)) : 0;
 		Long due = t.deadline != null ? t.deadline + t.grace : null;
 
-		if (!t.done) L.askParent.remove(t.id);
 		if (t.done) {
 			if (r.rewarded) { L.awaiting.remove(t.id); L.askParent.remove(t.id); return; }
-			// a finished task with subtasks (which pay on their own): was the main task work of its own, too?
+			// a finished task with subtasks: it pays unless it's just the heading for its subtasks
 			if (t.kids > 0 && !r.missed && !r.missPending) {
-				String pay = r.parentPay != null ? r.parentPay
-					: "always".equals(s.parentMode) ? "yes" : "never".equals(s.parentMode) ? "no" : null;
-				if (pay == null) {
+				if (t.count == null) {
 					if (!L.askParent.contains(t.id)) L.askParent.add(t.id);
 					L.awaiting.remove(t.id);
 					return;
 				}
 				L.askParent.remove(t.id);
-				if (pay.equals("no")) {
+				if (t.count.equals("parts")) {
 					// just the heading for its subtasks: finished, nothing to pay, nothing to rate
 					L.awaiting.remove(t.id);
 					r.rewarded = true;
@@ -1048,7 +1063,7 @@ public final class Engine {
 		if (!cfg.drift) return out;
 		for (Snapshot.STask t : tasks) {
 			Ledger.TaskRec r = L.tasks.get(t.id);
-			if (r == null || t.done || t.note || t.explicit || r.kind != null || r.undatedSince == 0 || r.plan != null) continue;
+			if (r == null || t.done || t.note || t.step || t.waitParent || t.explicit || r.kind != null || r.undatedSince == 0 || r.plan != null) continue;
 			if (r.snoozeUntil > 0 && now < r.snoozeUntil) continue;
 			if (now - r.undatedSince < cfg.driftDays * DAY) continue;
 			out.add(new Drifting(t.id, t.title, (int) ((now - r.undatedSince) / DAY), t.planned, t.parentDeadline));
@@ -1101,13 +1116,27 @@ public final class Engine {
 
 	public static void someday(Ledger L, String id) { decide(L, id, "free", 0); }
 
-	/** The answer to "was the main task work of its own?" for a finished task with subtasks. */
-	public static boolean answerParent(Ledger L, String id, boolean pay) {
+	/**
+	 * How a task with subtasks counts: "steps" (only the main task), "parts" (each subtask, the main task is the heading)
+	 * or "both". Can be changed only while nothing of the task or its subtasks has been paid ({@code family} = the ids of
+	 * all its subtasks, at any depth). Returns null, or why not.
+	 */
+	public static String answerParent(Ledger L, String id, String count, List<String> family) {
+		if (!"steps".equals(count) && !"parts".equals(count) && !"both".equals(count)) return "?";
 		Ledger.TaskRec r = L.tasks.get(id);
-		if (r == null) return false;
-		r.parentPay = pay ? "yes" : "no";
+		if (r == null) { r = new Ledger.TaskRec(); r.first = System.currentTimeMillis(); L.tasks.put(id, r); }
+		if (r.count != null && !r.count.equals(count)) {
+			List<String> all = new ArrayList<>(family == null ? List.of() : family);
+			all.add(id);
+			for (String f : all) {
+				Ledger.TaskRec x = L.tasks.get(f);
+				if (x != null && x.rewarded && x.rewardAmt > 0) return "Part of it has already been paid, so the way it counts can't change any more.";
+			}
+		}
+		r.count = count;
+		r.parentPay = null;
 		L.askParent.remove(id);
-		return true;
+		return null;
 	}
 
 	// ------------------------------------------------------------------ player actions (pure ledger part)

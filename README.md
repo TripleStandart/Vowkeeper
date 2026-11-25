@@ -10,13 +10,28 @@ Ready-made jars are on the repository's **Releases** page (on GitHub: the reposi
 
 Every push to `main` is built and tested by GitHub Actions (`.github/workflows/build.yml`). When `mod_version` in `gradle.properties` changes, a release `vX.Y.Z` is published automatically with the jar, using that version's "What's new" section below as its notes.
 
+## What's new in 1.10.0
+
+- **Tasks with subtasks: you choose how they count.** For each task with subtasks the Vowbook asks once ("How does this task count?"):
+  - **Only the main task**: the subtasks are just steps. They're never rated, paid, punished or asked about; they show indented under the main task, which shows "(2/5 steps)". The main task is rated, can have a deadline, and pays when it's finished.
+  - **Each subtask on its own**: every subtask is rated and pays (and can have its own deadline); the main task is just the heading.
+  - **Both**: the subtasks pay, and the main task pays too.
+  - Asked as soon as the task appears (not only when it's finished). Until you answer, its subtasks wait: nothing about them is paid or punished.
+  - Click the main task's name to change the answer (own list: "How it counts" when you edit the vow), as long as nothing of it has been paid. Setup tab, "Tasks with subtasks": Ask / Only the main task / Each subtask / Both, for all tasks at once. Old answers carry over ("yes, reward it too" = Both, "just the heading" = Each subtask).
+- **Break reminders run on their own clocks.** The eye, get-up and long-break reminders each have their own clock now, and nothing one does moves another.
+  - The clocks count only time you're really at the screen (game window in front, mouse or keys used in the last 90 seconds). Before, a singleplayer pause of 5+ minutes (the Esc menu, but also reading the Vowbook) counted as a get-up break and reset that clock, which is why it hardly ever came.
+  - Being away counts as a break only when it's long enough for that kind: 2 minutes for the eyes, 4 for moving, 20 for a long break.
+  - Two reminders due at once come one after the other, the bigger first. During a Potato Timer run none come; the clocks keep counting and a due one comes afterwards.
+  - The Setup tab shows each clock: "On (next in 12 min)".
+  - **Bigger rewards:** eyes 3 Favor (was 2), get-up 8 (was 4), long break 15 (was 10). Changed values in `vowkeeper-server.json` are kept.
+
 ## What's new in 1.9.0
 
 - **Habit calls.** Now and then while you play (about every 45 minutes, at most 4 a day), one habit that's still open today is called: a toast, a chime, a line in the status panel with the time left, and a green "called" tag on the Habits tab.
   - Do it within **60 minutes** and its reward is raised by **50 %** (shown as a "Habit call" chip in the reveal).
   - If the time runs out, the call simply ends: nothing is lost beyond the bonus, and nothing is punished.
   - The pick is random but weighted: harder habits (epic counts 4x easy), neglected habits (days since last done, or behind on a weekly/monthly goal) and habits due often (daily over monthly) are called more often. The habit called last time is less likely to be called again.
-  - No call in the first 10 minutes of a session, while a break is offered, or while a timer session runs. Un-logging a habit the same day opens its call again while the window lasts.
+  - No call in the first 10 minutes of a session or while a timer session runs. Un-logging a habit the same day opens its call again while the window lasts.
   - Setup tab: "Habit calls" on/off. Numbers in `vowkeeper-server.json`: `habitCallEveryMin`, `habitCallWindowMin`, `habitCallBonusPct`, `habitCallsPerDay`. New deed: *On Call* (answer 15 calls).
   - Works with Super Productivity's habits and with the own list's routines.
 

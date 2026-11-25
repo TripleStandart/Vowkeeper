@@ -52,6 +52,8 @@ public class VowbookScreen extends Screen {
 	boolean driftLater = false;
 	/** a question the player asked for by clicking a row ("rate it", "Decide") */
 	String forcedGrade, forcedDrift;
+	/** a task with subtasks whose "how does it count?" was opened from its row */
+	static String forcedParent;
 	long confirmResetUntil = 0;
 	/** the "add the item in my hand to the Altar" controls */
 	int warePrice = 50, wareCount = 1;
@@ -291,11 +293,12 @@ public class VowbookScreen extends Screen {
 		return y + 14;
 	}
 
-	// ------------------------------------------------------------------ "was the main task work of its own?"
-	// A finished task that has subtasks: the subtasks pay on their own. Whether the main task pays too is the player's
-	// call (or the Setup tab's "Tasks with subtasks" setting). Asked before "how hard was it?", once per opening.
+	// ------------------------------------------------------------------ "how does this task count?"
+	// A task with subtasks counts as: only the main task (subtasks are steps), each subtask, or both. Asked once per task
+	// (unless the Setup tab answers for all), before "how hard was it?"; reopened by clicking the task's name.
 
 	String nextParentQuestion(Ledger L) {
+		if (forcedParent != null) return forcedParent;
 		if (gradeLater) return null;
 		for (String id : L.askParent) if (!asked.contains("parent:" + id)) return id;
 		return null;
@@ -309,30 +312,41 @@ public class VowbookScreen extends Screen {
 		int y = py + 26;
 		g.item("minecraft:bundle", cx - 10f, y, 20);
 		y += 26;
-		g.textScaledCentered("FINISHED, WITH ALL ITS PARTS", cx, y, Math.min(1.5f, (pw - 30) / (float) Math.max(1, g.width("FINISHED, WITH ALL ITS PARTS"))), GOLD, true);
+		g.textScaledCentered("HOW DOES THIS TASK COUNT?", cx, y, Math.min(1.5f, (pw - 30) / (float) Math.max(1, g.width("HOW DOES THIS TASK COUNT?"))), GOLD, true);
 		y += 18;
 		g.textCentered(g.fit(title, pw - 40), cx, y, PARCH, true);
 		y += 13;
-		String line = (kids > 0 ? "Its " + kids + (kids == 1 ? " subtask pays" : " subtasks pay") : "Its subtasks pay") + " on their own. Was the main task work of its own, too?";
-		for (String l : g.wrap(line, pw - 60)) { g.textCentered(l, cx, y, DIM, false); y += 10; }
-		y += 10;
-		int bw = Math.min(190, (pw - 50) / 2);
-		ui.button(g, cx - bw - 5, y, bw, "Yes, reward it too", true, () -> answerParent(id, true),
-			"The main task was real work besides its subtasks.", "It's paid like any finished task (you're asked how hard it was if it has no difficulty yet).");
-		ui.button(g, cx + 5, y, bw, "No, it was just the heading", true, () -> answerParent(id, false),
-			"The main task only grouped its subtasks.", "It's marked as finished and pays nothing.");
-		y += 26;
+		String line = kids == 1 ? "It has 1 subtask." : kids > 1 ? "It has " + kids + " subtasks." : "It has subtasks.";
+		g.textCentered(line, cx, y, DIM, false);
+		y += 16;
+		String cur = row == null ? null : row.count;
+		int bw = Math.min(300, pw - 60);
+		ui.button(g, cx - bw / 2, y, bw, ("steps".equals(cur) ? "> " : "") + "Only the main task", true, () -> answerParent(id, 1),
+			"The subtasks are just steps on the way: never paid, never punished, never asked about.",
+			"The main task is rated, can have a deadline, and pays when it's finished.");
+		y += 18;
+		ui.button(g, cx - bw / 2, y, bw, ("parts".equals(cur) ? "> " : "") + "Each subtask on its own", true, () -> answerParent(id, 2),
+			"Every subtask is rated and pays on its own (and can have its own deadline).", "The main task is just the heading: it pays nothing.");
+		y += 18;
+		ui.button(g, cx - bw / 2, y, bw, ("both".equals(cur) ? "> " : "") + "Both", true, () -> answerParent(id, 3),
+			"Every subtask pays on its own, and the main task pays too when it's finished.");
+		y += 24;
 		g.textCentered(g.fit("Always the same answer? Setup tab: \"Tasks with subtasks\".", pw - 30), cx, y, FAINT, false);
-		ui.buttonAuto(g, px + pw - 60, py + ph - 22, "Later", true, () -> gradeLater = true, "Ask me next time I open the Vowbook");
+		y += 11;
+		g.textCentered(g.fit("Until you answer, its subtasks wait: nothing about them is paid or punished.", pw - 30), cx, y, FAINT, false);
+		ui.buttonAuto(g, px + pw - 60, py + ph - 22, "Later", true, () -> { if (id.equals(forcedParent)) forcedParent = null; else gradeLater = true; },
+			"Ask me next time I open the Vowbook");
 	}
 
-	void answerParent(String id, boolean pay) {
+	/** 1 = only the main task, 2 = each subtask, 3 = both */
+	void answerParent(String id, int count) {
 		asked.add("parent:" + id);
+		if (id.equals(forcedParent)) forcedParent = null;
 		Ledger L = ClientState.ledger();
 		if (L != null) L.askParent.remove(id);
 		ClientState.rated.add("parent:" + id);
-		ClientState.action("parent", id, pay ? 1 : 0);
-		Sfx.play(pay ? "pop" : "click", 0.7f, 1f);
+		ClientState.action("parent", id, count);
+		Sfx.play("pop", 0.7f, 1f);
 	}
 
 	// ------------------------------------------------------------------ "how hard was it?" (the difficulty is always the player's)
@@ -604,6 +618,7 @@ public class VowbookScreen extends Screen {
 	@Override
 	public void onClose() {
 		player.stop();
+		forcedParent = null;
 		Sfx.play("page", 0.5f, 0.8f);
 		super.onClose();
 	}

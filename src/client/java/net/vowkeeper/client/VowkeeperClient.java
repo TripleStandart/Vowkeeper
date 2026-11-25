@@ -60,21 +60,11 @@ public class VowkeeperClient implements ClientModInitializer {
 			}
 			// a break reminder is only a card on the HUD: one key takes it, one says "not now"
 			while (BREAK_KEY.consumeClick()) {
-				Ledger L = ClientState.ledger();
-				View v = ClientState.view;
-				if (client.player != null && L != null && v != null && L.well.due != null) {
-					client.gui.setScreen(new BreakScreen(L.well.due, v.breakSeconds, v.breakReward, v.breakTitle, v.breakAdvice));
-					L.well.due = null;
-				}
+				if (client.player != null) Breaks.take(client);
 			}
-			while (SKIP_KEY.consumeClick()) {
-				Ledger L = ClientState.ledger();
-				if (L != null && L.well.due != null) {
-					L.well.due = null;
-					ClientState.action("break_skip");
-					Sfx.play("click", 0.4f, 0.9f);
-				}
-			}
+			while (SKIP_KEY.consumeClick()) Breaks.notNow();
+			// the three break clocks: each counts only time at the screen, on its own
+			try { Breaks.tick(client); } catch (Exception e) { net.vowkeeper.Vowkeeper.LOG.error("Vowkeeper break clock failed", e); }
 			ClientState.tick();
 			ClientState.language(client);
 			// tasks scheduled for a time of day: a heads-up card, and a short pause when it's time

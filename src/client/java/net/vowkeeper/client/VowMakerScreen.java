@@ -239,7 +239,11 @@ public class VowMakerScreen extends Screen {
 			int bx = x;
 			bx += ui.buttonAuto(g, bx, by, "Save", true, this::submit, "Keep the changes.") + 4;
 			if (mode == Mode.VOW) bx += ui.buttonAuto(g, bx, by, "Add a subtask", true, () -> Minecraft.getInstance().gui.setScreen(new VowMakerScreen(Mode.VOW, null, editId)),
-				"A smaller vow that belongs to this one. Each subtask is rated and pays on its own.") + 4;
+				"A smaller vow that belongs to this one.", "How the subtasks count (only the main task, each on its own, or both) is asked once.") + 4;
+			if (hasKids()) bx += ui.buttonAuto(g, bx, by, "How it counts", true, () -> {
+				VowbookScreen.forcedParent = editId;
+				Minecraft.getInstance().gui.setScreen(new VowbookScreen());
+			}, "Only the main task, each subtask on its own, or both.", "Can't change any more once part of it has been paid.") + 4;
 			if (mode == Mode.ROUTINE) bx += ui.buttonAuto(g, bx, by, paused ? "Resume" : "Pause", true, () -> paused = !paused,
 				"A paused routine is neither paid nor judged.", "Saved with \"Save\".") + 4;
 			boolean confirm = System.currentTimeMillis() < confirmDeleteUntil;
@@ -378,12 +382,35 @@ public class VowMakerScreen extends Screen {
 		return new String[]{Gfx.t("I vow: " + name), Gfx.t(grade > 0 ? PHRASE[grade] : "of a weight not yet weighed") + ", " + by + "."};
 	}
 
+	/** a vow under a main task that counts only itself: a step, so its difficulty doesn't matter */
+	boolean isStep() {
+		Ledger L = ClientState.ledger();
+		if (L == null || mode != Mode.VOW) return false;
+		String pid = parentId;
+		if (pid == null && editId != null && L.own.vow(editId) != null) pid = L.own.vow(editId).parent;
+		for (int d = 0; pid != null && d < 6; d++) {
+			Ledger.TaskRec r = L.tasks.get(pid);
+			String c = r != null && r.count != null ? r.count : L.prefs.parentMode;
+			if ("steps".equals(c)) return true;
+			OwnVows.Vow p = L.own.vow(pid);
+			pid = p == null ? null : p.parent;
+		}
+		return false;
+	}
+
+	boolean hasKids() {
+		Ledger L = ClientState.ledger();
+		if (L == null || editId == null || mode != Mode.VOW) return false;
+		for (OwnVows.Vow v : L.own.vows) if (editId.equals(v.parent)) return true;
+		return false;
+	}
+
 	boolean allDays() { for (boolean b : weekdays) if (!b) return false; return true; }
 
 	void submit() {
 		if (title.isBlank()) { error = "Give it a name first."; Sfx.play("deny", 0.5f, 1f); swear = 0; return; }
 		boolean note = mode == Mode.VOW && "note".equals(when);
-		if (grade == 0 && !note) { error = "Choose how hard it is first."; Sfx.play("deny", 0.5f, 1f); swear = 0; return; }
+		if (grade == 0 && !note && !isStep()) { error = "Choose how hard it is first."; Sfx.play("deny", 0.5f, 1f); swear = 0; return; }
 		Map<String, Object> f = new LinkedHashMap<>();
 		if (editId != null) f.put("id", editId);
 		f.put("title", title.trim());

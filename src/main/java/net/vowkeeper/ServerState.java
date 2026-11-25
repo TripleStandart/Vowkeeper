@@ -451,7 +451,6 @@ public final class ServerState {
 	static void pomoTick(ServerPlayer p, PD d) {
 		Ledger L = d.L;
 		Ledger.Pomo pm = L.pomo;
-		wellTick(p, d);
 		if (!net.vowkeeper.core.Pomodoro.active(pm)) return;
 		long now = System.currentTimeMillis();
 		if (!"work".equals(pm.phase) && pm.phaseEnd - now <= 10000 && pm.phaseEnd - now > 0 && d.pomoWarned != pm.phaseEnd) {
@@ -508,23 +507,14 @@ public final class ServerState {
 		sendState(p);
 	}
 
-	/** break reminders: only ever an offer on the HUD, with a soft chime */
-	static void wellTick(ServerPlayer p, PD d) {
-		if (net.vowkeeper.core.Wellness.tick(d.L, System.currentTimeMillis(), cfg, net.vowkeeper.core.Pomodoro.active(d.L.pomo))) {
-			sound(p, "chime", 0.5f, 0.8f);
-			d.dirty = true;
-			sendState(p);
-		}
-	}
-
 	static void secondTick(ServerPlayer p, PD d) {
 		Ledger L = d.L;
 		if (!L.boons.isEmpty()) d.dirty = true; // boon time left is saved
 		for (String id : Effects.tick(p, L, 1.0)) toast(p, "Boon faded: " + Effects.boonLabel(id), 0xFF9A8F74, "minecraft:glass_bottle");
 		d.pass++;
-		// habit calls: checked every 15 seconds; not while a break is offered or a timer session runs
+		// habit calls: checked every 15 seconds; not while a timer session runs
 		if (d.pass % 15 == 0 && d.snap != null) {
-			boolean busy = (L.well != null && L.well.due != null) || net.vowkeeper.core.Pomodoro.working(L.pomo);
+			boolean busy = net.vowkeeper.core.Pomodoro.working(L.pomo);
 			boolean hadCall = L.call != null;
 			Event call = net.vowkeeper.core.HabitCall.tick(L, d.snap, System.currentTimeMillis(), cfg, ThreadLocalRandom.current().nextDouble(), busy);
 			if (call != null) {

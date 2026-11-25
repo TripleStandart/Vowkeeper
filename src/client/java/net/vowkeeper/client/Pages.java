@@ -163,7 +163,36 @@ final class Pages {
 	}
 
 	/** subtasks are marked with an arrow in front of their name */
-	static String shown(View.Row r) { return r.sub ? "\u203A " + r.title : r.title;
+	/** a break kind's Setup value: "On (next in 12 min)" or "Off" */
+	static String wellValue(int i, boolean on) {
+		if (!on) return "Off";
+		int left = Breaks.minutesLeft(i);
+		return left < 0 ? "On" : left == 0 ? "On (due)" : "On (next in " + left + " min)";
+	}
+
+	static String shown(View.Row r) {
+		String t = r.step ? "   \u203A " + r.title : r.sub ? "\u203A " + r.title : r.title;
+		if (r.kids > 0) {
+			if ("steps".equals(r.count)) t += "  (" + r.stepsDone + "/" + r.stepsTotal + " steps)";
+			else if ("parts".equals(r.count)) t += "  (heading)";
+			else if (r.count == null && !r.done) t += "  (how does it count?)";
+		}
+		return t;
+	}
+
+	/** a task with subtasks: click its name to choose how it counts */
+	static void countClick(View.Row r) {
+		VowbookScreen.forcedParent = r.id;
+		Sfx.play("click", 0.6f, 1f);
+	}
+
+	static String countTip(View.Row r) {
+		if (r.step) return "A step of its main task: only the main task counts. Never paid or punished.";
+		if (r.waitParent) return "Its main task's way of counting isn't decided yet: it waits.";
+		if (r.kids == 0) return "";
+		return "steps".equals(r.count) ? "Only the main task counts: its subtasks are steps. Click to change."
+			: "parts".equals(r.count) ? "Each subtask counts on its own; this is just the heading. Click to change."
+			: "both".equals(r.count) ? "The subtasks and the main task count. Click to change." : "Click to choose how it counts.";
 	}
 
 	/** a task without a deadline: can't be missed */
@@ -219,8 +248,9 @@ final class Pages {
 		if (own(r)) { tickBox(s, g, r, tx, y); tx += 14; }
 		int tw = ix + 12 - tx;
 		g.text(g.fit(shown(r), tw), tx, y + 5, PARCH, false);
-		if (own(r)) ui.region(tx, y, tw, h, () -> editVow(r), null, r.title, detail(r), "Click to change it, add a subtask or delete it.");
-		else ui.tip(tx, y, tw, h, r.title, detail(r), r.grade == 0 ? "Click the stars to set its difficulty. It pays when you finish it." : "");
+		if (own(r)) ui.region(tx, y, tw, h, () -> editVow(r), null, r.title, detail(r), countTip(r), "Click to change it, add a subtask or delete it.");
+		else if (r.kids > 0) ui.region(tx, y, tw, h, () -> countClick(r), null, r.title, detail(r), countTip(r));
+		else ui.tip(tx, y, tw, h, r.title, detail(r), countTip(r), r.grade == 0 && !r.step && !r.waitParent ? "Click the stars to set its difficulty. It pays when you finish it." : "");
 		return y + h;
 	}
 
@@ -309,7 +339,8 @@ final class Pages {
 		int tw = icoX - tx - 4;
 		String title = r.title;
 		g.text(g.fit(shown(r), tw), tx, y + 5, r.done ? DIM : PARCH, false);
-		if (own(r)) ui.region(tx, y, tw, h, () -> editVow(r), null, title, detail(r), "Click to change it, add a subtask or delete it.");
+		if (own(r)) ui.region(tx, y, tw, h, () -> editVow(r), null, title, detail(r), countTip(r), "Click to change it, add a subtask or delete it.");
+		else if (r.kids > 0) ui.region(tx, y, tw, h, () -> countClick(r), null, title, detail(r), countTip(r));
 		else ui.tip(tx, y, tw, h, title, detail(r),
 			r.done && r.needsGrade ? "Click \"rate it!\" to say how hard it was. Your answer pays out at once."
 				: !r.done && !r.explicit && r.deadline != null ? "You confirmed its planned date as a deadline. Click the countdown to change that." : "");
@@ -1247,21 +1278,24 @@ final class Pages {
 				() -> { L.prefs.chat = !L.prefs.chat; ClientState.action("pref", "chat", L.prefs.chat ? 1 : 0); });
 			String pm = L.prefs.parentMode == null ? "ask" : L.prefs.parentMode;
 			y = option(s, g, x, y, w, "Tasks with subtasks",
-				"Subtasks always pay on their own. When the main task is finished too: ask whether it was work of its own, always reward it as well, or never (it's just the heading).",
-				pm.equals("always") ? "Always" : pm.equals("never") ? "Never" : "Ask", () -> {
-					String next = pm.equals("ask") ? "always" : pm.equals("always") ? "never" : "ask";
+				"How a task with subtasks counts: only the main task (the subtasks are steps), each subtask on its own (the main task is the heading), or both. \"Ask\" asks once per task; you can change it by clicking the task's name.",
+				pm.equals("steps") ? "Only the main task" : pm.equals("parts") ? "Each subtask" : pm.equals("both") ? "Both" : "Ask", () -> {
+					String next = switch (pm) { case "ask" -> "steps"; case "steps" -> "parts"; case "parts" -> "both"; default -> "ask"; };
 					L.prefs.parentMode = next;
-					ClientState.action("pref", "parentMode", next.equals("always") ? 1 : next.equals("never") ? 2 : 0);
+					ClientState.action("pref", "parentMode", switch (next) { case "steps" -> 1; case "parts" -> 2; case "both" -> 3; default -> 0; });
 				});
 			y = s.heading(g, "TAKING BREAKS", x, y, w);
 			y += g.wrapText("Small reminders while you play. Each is only a card at the top of the screen: press ["
 				+ Hud.keyName(VowkeeperClient.BREAK_KEY) + "] when it suits you to take the break and earn Favor, ["
 				+ Hud.keyName(VowkeeperClient.SKIP_KEY) + "] for not now, or let it fade. Ignoring one never costs anything.", x, y, w, DIM, false) + 4;
-			y = option(s, g, x, y, w, "Eye breaks", "Every 20 minutes: look at something far away for 20 seconds.", L.well.eye ? "On" : "Off",
+			y += g.wrapText("Each kind has its own clock and counts only time you're at the screen. Being away long enough counts as that break (2 minutes for the eyes, 4 for moving, 20 for a long break).", x, y, w, FAINT, false) + 4;
+			View wv = ClientState.view;
+			int[] wr = wv == null ? new int[]{15, 8, 3} : wv.wellReward;
+			y = option(s, g, x, y, w, "Eye breaks", "Every 20 minutes at the screen: look at something far away for 20 seconds. Pays " + wr[2] + " Favor.", wellValue(2, L.well.eye),
 				() -> { L.well.eye = !L.well.eye; ClientState.action("pref", "wellEye", L.well.eye ? 1 : 0); });
-			y = option(s, g, x, y, w, "Get-up breaks", "Every 45 minutes: stand up, stretch and walk around for 2 minutes.", L.well.move ? "On" : "Off",
+			y = option(s, g, x, y, w, "Get-up breaks", "Every 45 minutes at the screen: stand up, stretch and walk around for 2 minutes. Pays " + wr[1] + " Favor.", wellValue(1, L.well.move),
 				() -> { L.well.move = !L.well.move; ClientState.action("pref", "wellMove", L.well.move ? 1 : 0); });
-			y = option(s, g, x, y, w, "Long breaks", "Every 2 hours of play: step away for 10 minutes.", L.well.rest ? "On" : "Off",
+			y = option(s, g, x, y, w, "Long breaks", "Every 2 hours at the screen: step away for 10 minutes. Pays " + wr[0] + " Favor.", wellValue(0, L.well.rest),
 				() -> { L.well.rest = !L.well.rest; ClientState.action("pref", "wellRest", L.well.rest ? 1 : 0); });
 			y = s.heading(g, "HABIT CALLS", x, y, w);
 			View hv = ClientState.view;
@@ -1302,19 +1336,19 @@ final class Pages {
 		{"What Vowkeeper does", "It reads your Super Productivity tasks and habits (it never changes them). Finish a task in SP and you earn Favor, Loot Caches and Boons here. Miss a graded deadline and you get Debt, and the Collector takes a share of the ores and ingots you carry."},
 		{"Grades", "You always set the difficulty: tag tasks in SP with trivial, easy, medium, hard or epic, or click the stars on the Vows tab. A task without a difficulty is never paid or punished until you rate it: the Vowbook asks when you open it, for finished tasks, for tasks due within a day, and for tasks whose deadline passed (that miss waits for your answer). Reward = 10 x difficulty x time x priority; a miss costs 6 x the same. Only tasks with a real deadline can be missed (see Deadlines)."},
 		{"Habits", "Brackets at the end of a habit's name in SP set its grade and how often: \"Meditate (medium)\" is daily, \"Gym (hard, 3/week)\" three times a week (Monday to Sunday), \"Call mom (2/month)\" twice a calendar month, \"Water plants (every 2 days)\" once in every 2-day stretch. Every time you do a habit it pays right away. Reaching a weekly or monthly goal pays an extra bonus the moment you reach it (bigger for several goals in a row). Daily habits cost Debt on a missed scheduled day; for the others, half the goal is safe and less costs Debt for each missing time, judged when the period ends. Un-logging a habit in SP the same day takes that day's Favor back."},
-		{"Subtasks", "Subtasks are tasks too, also subtasks of subtasks. Each one is rated on its own and pays when you finish it. Each can have a deadline: its own date in SP, or, when you answer \"does it need a deadline?\" with yes, the same deadline as its main task. When a main task with subtasks is finished, the Vowbook asks whether it was work of its own (then it pays too) or just the heading; the Setup tab can set that to always or never."},
+		{"Subtasks", "Subtasks are tasks too, also subtasks of subtasks. For each task with subtasks the Vowbook asks once how it counts: only the main task (the subtasks are just steps: never paid, punished or asked about; the main task pays when it's finished), each subtask on its own (each is rated and pays; the main task is just the heading), or both. Until you answer, its subtasks wait. Click a task's name to change the answer, as long as nothing of it has been paid. The Setup tab can give one answer for all (\"Tasks with subtasks\"). A subtask can have a deadline of its own, or the same deadline as its main task."},
 		{"Lists and notes by tag", "Give a task the tag note or list in Super Productivity (also notes, lists) and Vowkeeper keeps it under \"Lists & notes\" without asking: no rewards, no penalties, no questions, for it and its subtasks. The tag names are in vowkeeper-server.json (noteTags). You can still mark single tasks with \"Decide\"."},
 		{"Deadlines", "Planning and deadlines are separate. A task can only be missed when it has a real deadline: one set in Super Productivity's deadline field, or a planned date (due day, scheduled time) that you confirmed here. Everything else sits under \"No deadline\" and can't be missed. For a task you haven't decided about for 7 days, the Vowbook asks (up to 3 at a time): Does it need a deadline? Yes: its planned date becomes the deadline, or you promise to set one in SP within a day, 3 days or a week (+5 Favor if you do, 3 Debt if not). No: it needs no deadline, or it's a list or a note (kept, never paid, never asked about). You can change any answer with \"Decide\" on the Vows tab. Vowkeeper never writes to SP."},
 		{"Potato Timer", "A pomodoro timer on the Timer tab (or use the Potato Timer item: a potato, redstone and a stick). Set the session, short break, long break and how many sessions you plan, then start the run. Every finished session pays Favor when its break starts; finishing a run of 4 or more adds a Loot Cache. With the lock on, sessions cover the game with a lock screen (singleplayer pauses). You can always stop the run."},
 		{"Task Flow", "On the Timer tab, \"Task Flow\" (or use the Flow Glass item: 2 glass, 1 sand and 4 sticks). Line up open tasks in the order you want to do them. Each needs an estimate: the one from Super Productivity, or your own for tasks that have none (kept in the Vowbook, never written to SP). Estimates are rounded up to 5 minutes and fitted into sessions. While the flow runs, tick each task off in SP: the flow moves on and compares the focus time it took with your estimate. Spot on (within a fifth) pays a bonus, close (within 40 %) about half, anything else nothing; a wrong estimate never costs anything. A flow session pays a quarter more than a Potato Timer session, finishing every task pays again, and a flow of 90 minutes or more ends with a Loot Cache. If tasks are left when the planned sessions are used up, the flow adds sessions (16 at most). The task rewards themselves are paid as always."},
 		{"Reminders", "A task with a time of day in Super Productivity gets a heads-up card 10 minutes before and another when it's time. When it's time, a singleplayer game also pauses with a short notice (Setup tab: Scheduled tasks; each part can be switched off). A reminder is never a deadline and costs nothing. During a locked timer session or a break the notice appears on that screen; the task your Task Flow is working on isn't announced. Timers keep running while the notice is up."},
-		{"Taking breaks", "While you play, Vowkeeper reminds you to rest your eyes (every 20 minutes), to get up and move (every 45 minutes) and to take a real break (every 2 hours). A reminder is a small card at the top of the screen that never interrupts the game. Take it when you're somewhere safe: the break screen pauses a singleplayer world, counts down, and then pays a little Favor. Each kind has its own switch on this tab. Time on the Potato Timer has its own breaks, so no reminders come then."},
+		{"Taking breaks", "While you play, Vowkeeper reminds you to rest your eyes (after 20 minutes at the screen), to get up and move (after 45 minutes) and to take a real break (after 2 hours). Each kind has its own clock: taking, skipping or missing one never moves another. The clocks count only time you're really at the screen (the game window is in front and you used the mouse or keys in the last 90 seconds), and being away long enough counts as that break: 2 minutes for the eyes, 4 for moving, 20 for a long break. A reminder is a small card at the top of the screen that never interrupts the game. Take it when you're somewhere safe: the break screen pauses a singleplayer world, counts down, and then pays Favor (eyes 3, moving 8, long break 15). If two are due at once, the bigger comes first and the other right after. Each kind has its own switch on the Setup tab, which also shows how long until the next one. During a Potato Timer run no reminders come; the clocks keep counting and a due reminder comes after the run."},
 		{"Your own wares", "In a singleplayer or LAN world you can sell any item at the Vow Altar, also items from other mods: select it in your hotbar, open the Altar tab, set an amount and a price, and click Add. The list is saved in config/vowkeeper-wares.json."},
 		{"Bonuses", "Streak: +5 % per day. Combo: the 2nd to 5th task of a day pays x1.1 to x1.4 (+1 step on a perfect habit day). Early bird: x1.2 when done a day before the deadline. Bounty: x2 and a Boon. Fortune's day: x1.5 for one project. Every reward rolls 90-120 %, and 10 % are Lucky (x2)."},
 		{"Debt and the Collector", "Restless (1+), Unsettled (50+) and Haunted (150+) bring hunger, fewer Loot Caches, a greyer world and, when Haunted, night raids and the Collector's Hound. Taken items wait in the vault for 72 hours: finish the task late or pay the ransom to get them back. Hiding valuables after the warning adds Debt. A Ward turns the Collector away once."},
 		{"Fair play", "Deadlines that passed before you installed Vowkeeper never count. Raising a grade in the last 24 hours doesn't raise the penalty (a first grade always counts). When you rate a missed task late, the Collector judges what you carried when the deadline passed. The first sync after time away adds at most 150 Debt. Rest days (two a month) and vacations pause everything."},
 		{"Rewards", "Rewards are revealed when you open the Vowbook, so you never miss one. Loot Caches let you pick one of three cards (four from level 10). Weekly trials, deeds and Diligence levels give more caches. Spend Favor at the Vow Altar."},
-		{"Habit calls", "Now and then while you play (about every 45 minutes, at most 4 times a day), one habit that's still open today is called: a toast, a chime and a line in the status panel. Do it within 60 minutes and its reward is raised by 50 %. If the time runs out, the call simply ends: nothing is lost beyond the bonus, and nothing is punished. The pick is random, but harder habits, habits you've neglected and habits due often are called more often. No calls while a break is offered or a timer session runs. Setup tab: Habit calls. The numbers are in vowkeeper-server.json (habitCall...). Deed: On Call, 15 calls answered."},
+		{"Habit calls", "Now and then while you play (about every 45 minutes, at most 4 times a day), one habit that's still open today is called: a toast, a chime and a line in the status panel. Do it within 60 minutes and its reward is raised by 50 %. If the time runs out, the call simply ends: nothing is lost beyond the bonus, and nothing is punished. The pick is random, but harder habits, habits you've neglected and habits due often are called more often. No calls while a timer session runs. Setup tab: Habit calls. The numbers are in vowkeeper-server.json (habitCall...). Deed: On Call, 15 calls answered."},
 		{"Your own list", "Setup tab, \"Where your vows come from\": Super Productivity, or Vowkeeper's own list. With the own list you make vows on the Vows tab (\"Make a vow\": name, difficulty, time it takes, a deadline or none, a reminder) and routines on the Habits tab (daily on chosen weekdays, a number of times per week or month, or every few days). Making one is a small ritual: hold the button to swear it. Tick vows and routines off in the Vowbook; every rule works as with Super Productivity. Fair play: a new vow settles 10 minutes before it can be ticked off, and in the last day before its deadline it can't be deleted or its deadline moved later. Click a vow's name to change it, add subtasks or delete it. Each list keeps its own vows; switching doesn't move or delete anything."},
 		{"Language", "Setup tab, Language: Auto follows the game's language (Options > Language); English or Deutsch can also be chosen directly. Chat lines from Vowkeeper follow the same choice. Task and habit titles stay as you wrote them in Super Productivity, and so do the tags and the words in habit brackets (easy, hard, 3/week), so SP and all Vowkeeper mods keep understanding them."},
 		{"Commands", "/vow opens the Vowbook. /vow sync reads SP now. /vow token <token> pastes a token. /vow check writes vowkeeper-check.txt. /vow celebrate previews a reveal. /vow status prints your numbers."},
