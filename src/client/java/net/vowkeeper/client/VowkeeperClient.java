@@ -41,10 +41,17 @@ public class VowkeeperClient implements ClientModInitializer {
 		BREAK_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.vowkeeper.break", InputConstants.KEY_B, category));
 		SKIP_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.vowkeeper.skip_break", InputConstants.KEY_N, category));
 
-		ModContent.clientOpener = () -> Minecraft.getInstance().execute(VowkeeperClient::open);
-		ModContent.clientTimerOpener = () -> Minecraft.getInstance().execute(() -> { VowbookScreen.tab = "timer"; VowbookScreen.timerMode = "potato"; open(); });
-
-		ModContent.clientFlowOpener = () -> Minecraft.getInstance().execute(() -> { VowbookScreen.tab = "timer"; VowbookScreen.timerMode = "flow"; open(); });
+		ModContent.clientOpener = () -> Minecraft.getInstance().execute(() -> open("book"));
+		ModContent.clientAltarOpener = () -> Minecraft.getInstance().execute(() -> { VowbookScreen.tab = "altar"; open("altar"); });
+		// Potato Timer: right click = the Potato Timer (or stops a habit being timed), left click = Task Flow
+		ModContent.clientTimerOpener = () -> Minecraft.getInstance().execute(() -> {
+			Ledger L = ClientState.ledger();
+			if (L != null && L.habitTimer != null) { HabitTimerScreen.stop(); return; }
+			VowbookScreen.tab = "timer";
+			if (!"habit".equals(VowbookScreen.timerMode)) VowbookScreen.timerMode = "potato";
+			open("timer");
+		});
+		ModContent.clientFlowOpener = () -> Minecraft.getInstance().execute(() -> { VowbookScreen.tab = "timer"; VowbookScreen.timerMode = "flow"; open("timer"); });
 
 		HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, McCompat.id("hud"), Hud::extract);
 
@@ -54,7 +61,18 @@ public class VowkeeperClient implements ClientModInitializer {
 		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> ClientState.onJoin());
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> ClientState.onLeave());
 
+		// Potato Timer: a left click (attack) while holding it opens the Task Flow instead of hitting
+		ClientTickEvents.START_CLIENT_TICK.register(client -> {
+			try {
+				if (client.player == null || !client.player.getMainHandItem().is(ModContent.POTATO_TIMER)) return;
+				boolean clicked = false;
+				while (client.options.keyAttack.consumeClick()) clicked = true;
+				if (clicked) ModContent.clientFlowOpener.run();
+			} catch (Exception e) { net.vowkeeper.Vowkeeper.LOG.error("Vowkeeper left click failed", e); }
+		});
+
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			try { Session.tick(client); } catch (Exception e) { net.vowkeeper.Vowkeeper.LOG.error("Vowkeeper session time failed", e); }
 			while (OPEN_KEY.consumeClick()) {
 				if (client.player != null) open();
 			}
@@ -77,6 +95,10 @@ public class VowkeeperClient implements ClientModInitializer {
 
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, ctx) -> dispatcher.register(ClientCommands.literal("vow")
 			.executes(c -> { Minecraft.getInstance().execute(VowkeeperClient::open); return 1; })
+			.then(ClientCommands.literal("access")
+				.then(ClientCommands.literal("relaxed").executes(c -> { ClientState.action("pref", "access", 0); return 1; }))
+				.then(ClientCommands.literal("slight").executes(c -> { ClientState.action("pref", "access", 1); return 1; }))
+				.then(ClientCommands.literal("full").executes(c -> { ClientState.action("pref", "access", 2); return 1; })))
 			.then(ClientCommands.literal("sync").executes(c -> { ClientState.syncSoon(); c.getSource().sendFeedback(msg("Reading Super Productivity...")); return 1; }))
 			.then(ClientCommands.literal("token").then(ClientCommands.argument("token", StringArgumentType.greedyString()).executes(c -> {
 				TokenStore.set(StringArgumentType.getString(c, "token"));
@@ -105,9 +127,17 @@ public class VowkeeperClient implements ClientModInitializer {
 
 	static Component msg(String s) { return Component.literal("[Vowkeeper] ").withColor(0xFFD86A).append(Component.literal(Gfx.t(s)).withColor(0xF0E6CC)); }
 
-	public static void open() {
+	/** K or /vow */
+	public static void open() { open("key"); }
+
+	public static void open(String via) {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player == null) return;
+		if ("key".equals(via) && !"relaxed".equals(VowbookScreen.access())) {
+			mc.player.sendSystemMessage(msg("Immersive mode: open Vowkeeper with the Vowbook, the Vow Altar or the Potato Timer. (\"/vow access relaxed\" switches back.)"));
+			return;
+		}
+		VowbookScreen.via = via;
 		if (!ClientPlayNetworking.canSend(Net.Action.TYPE)) {
 			mc.player.sendSystemMessage(msg("This server doesn't have Vowkeeper installed."));
 			return;

@@ -35,6 +35,9 @@ public class View {
 	/** break reminders, per kind (index: rest, move, eye; see Wellness.KINDS): minutes between, length, pay; how long an offer stays */
 	public int[] wellEvery = new int[3], wellSeconds = new int[3], wellReward = new int[3];
 	public int breakOfferMin;
+	/** how the Vowbook may be opened: "relaxed" | "slight" | "full"; forced = set by the server for everyone */
+	public String access = "relaxed";
+	public boolean accessForced;
 	/** wares the player added to the Altar (any item, also from other mods) */
 	public List<Shop.Custom> customWares = new ArrayList<>();
 	/** this player may add and remove custom wares */
@@ -101,6 +104,9 @@ public class View {
 		/** weekly / monthly / every-N-days habits: null = daily */
 		public String period, periodText, periodStart, periodFinish;
 		public int done, goal, daysLeft, bonus, debtIfMissed, penaltyEach, n;
+		/** timed habits: usual length (0 = can't be timed), minutes timed today, being timed now */
+		public int propMin, timedToday;
+		public boolean timing;
 	}
 
 	/** What a miss would take right now. */
@@ -138,6 +144,8 @@ public class View {
 		v.estBonus = cfg.estBonus;
 		v.flowFinish = cfg.flowFinish;
 		v.breakOfferMin = cfg.breakOfferMin;
+		v.accessForced = cfg.accessMode != null && !cfg.accessMode.isEmpty();
+		v.access = v.accessForced ? cfg.accessMode : L.prefs.access == null ? "relaxed" : L.prefs.access;
 		for (int i = 0; i < 3; i++) {
 			String k = Wellness.KINDS[i];
 			v.wellEvery[i] = Wellness.everyMin(cfg, k);
@@ -268,6 +276,9 @@ public class View {
 			hr.dueToday = hr.scheduled.get(hr.scheduled.size() - 1);
 			hr.keptToday = hr.values.get(hr.values.size() - 1) >= h.target;
 			hr.reward = Grading.baseReward(Grading.habitWeight(h.grade));
+			hr.propMin = h.propMin;
+			hr.timedToday = rec == null || rec.timed == null ? 0 : rec.timed.getOrDefault(snap.today, 0);
+			hr.timing = L.habitTimer != null && h.id.equals(L.habitTimer.id);
 			if (h.period != null) {
 				String first = rec == null ? snap.today : rec.first;
 				Engine.PeriodProgress pr = Engine.periodProgress(L, h, first, snap.today, now);

@@ -10,6 +10,16 @@ Ready-made jars are on the repository's **Releases** page (on GitHub: the reposi
 
 Every push to `main` is built and tested by GitHub Actions (`.github/workflows/build.yml`). When `mod_version` in `gradle.properties` changes, a release `vX.Y.Z` is published automatically with the jar, using that version's "What's new" section below as its notes.
 
+## What's new in 1.11.0
+
+- **One Potato Timer for everything.** Right click: the Potato Timer (focus sessions), or stop a habit being timed. Left click: the Task Flow. The Flow Glass is retired: an old one turns into a Potato Timer when you use it, and it's no longer crafted or given.
+- **Timed habits.** Put "proportional" and the usual length in a habit's bracket in Super Productivity, e.g. `Read (hard, 2/week, proportional 1h10m)` (also `45m`, `1:30`, `2h`). On the own list: edit a routine and set "Timed".
+  - Start timing on the Potato Timer's new "Time a habit" page, or with the small timer on the habit's row. In singleplayer the game pauses; resuming (Done or Esc) stops the timer. Otherwise, or with "Pause while timing a habit" off, the game keeps running and a right click on the Potato Timer stops it.
+  - The reward follows the time: half the usual length pays half, longer pays more, up to double. Under a quarter doesn't count. Timed long enough, the habit counts as done for the day even if Super Productivity doesn't say so. Timing again the same day adds to it.
+- **How Vowkeeper opens** (Setup tab): Relaxed (any way), Slightly immersive (only the Vowbook, the Vow Altar and the Potato Timer; K and `/vow` don't), Fully immersive (each item opens only its own part: book = vows, habits, rating, progress, ledger, settings; altar = shop and Loot Caches; Potato Timer = timers). `/vow access relaxed` always switches back. A server can set it for everyone with `accessMode` in `vowkeeper-server.json`.
+- **"How long do you want to play?"** (Setup: "Ask how long I'll play", off by default). Asked when you join; the status line counts down, with a chime 5 minutes before the end and when time is up. Leaving on time (at least half played, at most 5 minutes over) pays +6 Favor, once a day.
+- **Tokens are encrypted, per device.** Each computer gets its own random id and key, kept in your user folder outside the game folder (Windows `%LOCALAPPDATA%\Vowkeeper`, Linux `~/.local/share/vowkeeper`, macOS `~/Library/Application Support/Vowkeeper`). `config/vowkeeper-tokens.json` holds only encrypted tokens per device, so a synced game folder can't leak them to another computer. Old plain tokens are encrypted by each computer the next time it starts.
+
 ## What's new in 1.10.0
 
 - **Tasks with subtasks: you choose how they count.** For each task with subtasks the Vowbook asks once ("How does this task count?"):

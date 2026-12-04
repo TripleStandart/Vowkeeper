@@ -52,6 +52,8 @@ public class OwnVows {
 		/** day keys on which it was done */
 		public List<String> doneDays = new ArrayList<>();
 		public boolean paused;
+		/** timed routine: its usual length in minutes (0 = not timed); the reward follows the time actually spent */
+		public int propMin;
 		public long created;
 	}
 
@@ -237,6 +239,12 @@ public class OwnVows {
 		return null;
 	}
 
+	/** a routine's usual length for timing (0 = not timed) */
+	public void setTiming(String id, int minutes) {
+		Routine r = routine(id);
+		if (r != null) r.propMin = Math.max(0, Math.min(24 * 60, minutes));
+	}
+
 	public String deleteRoutine(String id) {
 		routines.removeIf(r -> r.id.equals(id));
 		return null;
@@ -253,6 +261,7 @@ public class OwnVows {
 			case "days" -> ", every " + r.every + " days";
 			default -> "";
 		};
+		if (r.propMin > 0) f += ", proportional " + Grading.durationText(r.propMin);
 		return " (" + g + f + ")";
 	}
 

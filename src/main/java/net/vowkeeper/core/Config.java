@@ -30,6 +30,13 @@ public class Config {
 	/** most "does it need a date?" questions per opening of the Vowbook */
 	public int driftAsks = 3;
 	// break reminders while playing: how often (minutes of play), how long (seconds), Favor for taking one
+	/** timed habits ("proportional 1h10m"): a session counts from this share of the usual length; the reward is capped
+	 *  at this share (200 = twice the normal reward) */
+	public int propMinPct = 25, propMaxPct = 200;
+	/** session time ("how long do you want to play?"): Favor for leaving on time, once a day (0 = none) */
+	public int sessionReward = 6;
+	/** "" = each player chooses how the Vowbook opens; "relaxed" | "slight" | "full" = the same for everyone on this server */
+	public String accessMode = "";
 	public int eyeEveryMin = 20, eyeSeconds = 20, eyeReward = 3;
 	public int moveEveryMin = 45, moveSeconds = 120, moveReward = 8;
 	public int restEveryMin = 120, restSeconds = 600, restReward = 15;

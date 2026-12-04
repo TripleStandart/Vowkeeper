@@ -57,6 +57,9 @@ public class VowMakerScreen extends Screen {
 	int n = 3, every = 2;
 	boolean[] weekdays = {true, true, true, true, true, true, true};
 	boolean paused;
+	/** a timed routine's usual length in minutes (0 = not timed) */
+	int propMin;
+	static final int[] PROP_STEPS = {0, 5, 10, 15, 20, 25, 30, 40, 45, 60, 75, 90, 105, 120, 150, 180, 240};
 
 	EditBox nameBox;
 	int[] nameRect;
@@ -101,6 +104,7 @@ public class VowMakerScreen extends Screen {
 			every = r.every;
 			if (r.weekdays != null) weekdays = r.weekdays.clone();
 			paused = r.paused;
+			propMin = r.propMin;
 		}
 	}
 
@@ -323,8 +327,20 @@ public class VowMakerScreen extends Screen {
 				y = stepper(g, x + 70, y, every + " days", every > 2, every < 60, () -> every--, () -> every++, "Once in every stretch of this many days");
 			}
 		}
+		label(g, "Timed", x, y);
+		y = stepper(g, x + 70, y, propMin == 0 ? "Not timed" : Grading.durationText(propMin), propMin > 0, propMin < 240,
+			() -> propMin = stepProp(-1), () -> propMin = stepProp(1),
+			"How long it usually takes. A timed routine can be timed with the Potato Timer:",
+			"the reward follows the time you spend (half the time, half the reward; longer, more, up to double).");
 		if (editing() && paused) { g.text("Paused: neither paid nor judged.", x + 70, y, DIM, false); y += 11; }
 		return y;
+	}
+
+	int stepProp(int dir) {
+		int i = 0;
+		while (i < PROP_STEPS.length - 1 && PROP_STEPS[i] < propMin) i++;
+		if (PROP_STEPS[i] != propMin && dir < 0) return PROP_STEPS[Math.max(0, i - 1)];
+		return PROP_STEPS[Math.max(0, Math.min(PROP_STEPS.length - 1, i + dir))];
 	}
 
 	interface IntSet { void set(int v); }
@@ -436,6 +452,7 @@ public class VowMakerScreen extends Screen {
 			f.put("every", every);
 			if ("daily".equals(period) && !allDays()) f.put("weekdays", weekdays);
 			f.put("paused", paused);
+			f.put("propMin", propMin);
 			ClientState.action(editing() ? "routine_edit" : "routine_make", Json.GSON.toJson(f), 0);
 		}
 		if (!editing()) Sfx.play("deed", 0.7f, 0.9f);

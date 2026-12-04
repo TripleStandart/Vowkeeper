@@ -58,6 +58,7 @@ public final class Hud {
 		if (!"hidden".equals(cfg.hudPosition)) panel(g, mc, w, h, cfg, L);
 		toasts(g, mc, w);
 		breakCard(g, w, L);
+		smallCards(g, w, h, L);
 		boolean breakShown = L != null && ClientState.view != null && Breaks.offered() != null;
 		Reminders.hudCard(g, w, breakShown ? 74 : 30);
 	}
@@ -92,6 +93,25 @@ public final class Hud {
 		g.textRight(skip, x + bw - 6, y + 25, DIM, false);
 		// the offer fades by itself; ignoring it costs nothing
 		g.rect(x, y + bh - 1, (int) (bw * (left / (double) total)), 1, 0x808FD27A);
+	}
+
+	/** the habit timer (when the game isn't paused for it) and the play-time countdown, bottom middle above the hotbar */
+	static void smallCards(Gfx g, int sw, int sh, Ledger L) {
+		java.util.List<String[]> lines = new java.util.ArrayList<>();
+		long[] r = HabitTimerScreen.running();
+		if (r != null && L != null && L.habitTimer != null)
+			lines.add(new String[]{"vowkeeper:potato_timer", "Timing " + L.habitTimer.title + ": " + net.vowkeeper.core.Pomodoro.clock(r[0])
+				+ " (" + HabitTimerScreen.pctNow(r[0], r[1]) + " %)  -  right-click the Potato Timer to stop"});
+		String sess = Session.hudLine();
+		if (sess != null) lines.add(new String[]{"minecraft:clock", sess});
+		int y = sh - 64 - lines.size() * 13;
+		for (String[] l : lines) {
+			int tw = g.width(l[1]) + 22, x = (sw - tw) / 2;
+			g.rect(x, y, tw, 12, 0xB0141C14);
+			g.item(l[0], x + 2f, y + 1f, 10);
+			g.text(l[1], x + 16, y + 2, PARCH, false);
+			y += 13;
+		}
 	}
 
 	static String keyName(net.minecraft.client.KeyMapping k) {

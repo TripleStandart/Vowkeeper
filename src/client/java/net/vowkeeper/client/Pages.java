@@ -443,6 +443,18 @@ final class Pages {
 		return L.call;
 	}
 
+	/** a timed habit: a small Potato Timer at the row's corner starts timing it (in "fully immersive" only the item can) */
+	static void timeMark(VowbookScreen s, Gfx g, View.HabitRow h, int x, int y, int w, int rh) {
+		if (h.propMin <= 0) return;
+		int ix = x + w - 11, iy = y + rh - 11;
+		g.item("vowkeeper:potato_timer", ix, iy, 10);
+		boolean full = "full".equals(VowbookScreen.access());
+		String head = "Timed habit: usually " + Grading.durationText(h.propMin) + (h.timedToday > 0 ? ", timed today " + Grading.durationText(h.timedToday) : "");
+		if (full) s.ui.tip(ix - 1, iy - 1, 12, 12, head, "Use the Potato Timer to time it.");
+		else s.ui.region(ix - 1, iy - 1, 12, 12, () -> HabitTimerScreen.start(h.id), null, head, "Click to start timing it.",
+			"The reward follows the time: half the time, half the reward; longer, more (up to double).");
+	}
+
 	/** marks a called habit: a green edge and a tag with the time left */
 	static void callMark(VowbookScreen s, Gfx g, View.HabitRow h, int x, int y, int w, int rh) {
 		Ledger.Call c = callFor(h);
@@ -494,6 +506,7 @@ final class Pages {
 		ui.tip(rewX, y, 30, rh, "Pays about " + h.reward + " Favor a day", "+10 % per full week of habit streak (up to +50 %).",
 			"Missing a scheduled day: +" + Grading.penalty(Math.max(1, h.grade), Grading.habitWeight(h.grade)) + " Debt (half-kept: no penalty)");
 		callMark(s, g, h, x, y, w, rh);
+		timeMark(s, g, h, x, y, w, rh);
 		return y + rh;
 	}
 
@@ -538,6 +551,7 @@ final class Pages {
 			"Below half the goal at the end costs " + h.penaltyEach + " Debt for each missing time. Half or more is safe."
 				+ (h.goal < h.n ? " The goal is smaller this time because the habit (or a rest day) started partway through." : ""));
 		callMark(s, g, h, x, y, w, rh);
+		timeMark(s, g, h, x, y, w, rh);
 		return y + rh;
 	}
 
@@ -562,19 +576,71 @@ final class Pages {
 		Ledger.Pomo p = L.pomo;
 		net.vowkeeper.core.Config rc = cfgOf(v);
 		if (Pomodoro.active(p)) return timerRunning(s, g, L, x, y, w, rc);
+		if (L.habitTimer != null) return habitRunning(s, g, L, x, y, w);
 
 		if (s.pWork < 0) { s.pWork = p.workMin; s.pShort = p.shortMin; s.pLong = p.longMin; s.pPlanned = Math.min(12, Math.max(1, p.plannedFirst > 0 ? p.plannedFirst : p.planned)); s.pLock = p.lock; }
-		// two timers share this tab
-		boolean flowMode = "flow".equals(VowbookScreen.timerMode);
-		int half = (w - 6) / 2;
-		ui.button(g, x, y, half, "Potato Timer", true, () -> VowbookScreen.timerMode = "potato",
-			"Potato Timer", "Plain focus sessions with breaks: you decide how many.");
-		ui.button(g, x + half + 6, y, half, "Task Flow", true, () -> VowbookScreen.timerMode = "flow",
-			"Task Flow", "Line up several tasks and do them in a row. Their estimates decide how many sessions you need.",
+		// three timers share this tab (the Potato Timer item: right click opens the first, left click the second)
+		String mode = VowbookScreen.timerMode;
+		int third = (w - 12) / 3;
+		ui.button(g, x, y, third, "Potato Timer", true, () -> VowbookScreen.timerMode = "potato",
+			"Potato Timer (right-click the item)", "Plain focus sessions with breaks: you decide how many.");
+		ui.button(g, x + third + 6, y, third, "Task Flow", true, () -> VowbookScreen.timerMode = "flow",
+			"Task Flow (left-click the item)", "Line up several tasks and do them in a row. Their estimates decide how many sessions you need.",
 			"Pays more per session, a bonus for good estimates, and again when all are finished.");
-		g.rect(flowMode ? x + half + 6 : x, y + 15, half, 1, GOLD);
+		ui.button(g, x + 2 * third + 12, y, third, "Time a habit", true, () -> VowbookScreen.timerMode = "habit",
+			"Time a habit", "Habits with \"proportional\" and a usual length in their name (e.g. \"Read (hard, proportional 1h10m)\") can be timed.",
+			"The reward follows the time you spend: half the time, half the reward; longer, more (up to double).");
+		g.rect("flow".equals(mode) ? x + third + 6 : "habit".equals(mode) ? x + 2 * third + 12 : x, y + 15, third, 1, GOLD);
 		y += 22;
-		return flowMode ? flowSetup(s, g, L, x, y, w, rc) : potatoSetup(s, g, L, x, y, w, rc);
+		return "flow".equals(mode) ? flowSetup(s, g, L, x, y, w, rc) : "habit".equals(mode) ? habitSetup(s, g, L, x, y, w) : potatoSetup(s, g, L, x, y, w, rc);
+	}
+
+	/** timed habits: pick one to time */
+	static int habitSetup(VowbookScreen s, Gfx g, Ledger L, int x, int y, int w) {
+		Ui ui = s.ui;
+		View v = ClientState.view;
+		y = s.heading(g, "TIME A HABIT", x, y, w);
+		int n = 0;
+		if (v != null) for (View.HabitRow h : v.habits) {
+			if (h.propMin <= 0) continue;
+			n++;
+			g.text(g.fit(h.title, w - 190), x, y + 3, PARCH, false);
+			String info = "usually " + net.vowkeeper.core.Grading.durationText(h.propMin)
+				+ (h.timedToday > 0 ? ", today " + net.vowkeeper.core.Grading.durationText(h.timedToday) : "");
+			g.text(info, x + w - 185, y + 3, DIM, false);
+			ui.button(g, x + w - 60, y, 60, "Start", true, () -> HabitTimerScreen.start(h.id),
+				"Start timing \"" + h.title + "\".", ClientConfig.get().habitPause ? "In singleplayer the game pauses until you come back." : "The game keeps running; stop with the Potato Timer.");
+			y += 16;
+		}
+		if (n == 0) {
+			for (String l : g.wrap("No habit can be timed yet. Add \"proportional\" and its usual length to a habit's bracket in Super Productivity, e.g. \"Read (hard, 2/week, proportional 1h10m)\". "
+				+ "On your own list: edit a routine and set \"Timed\".", w)) { g.text(l, x, y, DIM, false); y += 10; }
+		} else {
+			y += 4;
+			for (String l : g.wrap("Timed at least a quarter of its usual length, it counts as done for today, even if Super Productivity doesn't say so. Timing again the same day adds to it.", w)) {
+				g.text(l, x, y, FAINT, false); y += 10;
+			}
+		}
+		return y;
+	}
+
+	/** a habit is being timed: the clock, Done and Cancel */
+	static int habitRunning(VowbookScreen s, Gfx g, Ledger L, int x, int y, int w) {
+		Ui ui = s.ui;
+		long[] r = HabitTimerScreen.running();
+		if (r == null) return y;
+		y = s.heading(g, "TIMING: " + L.habitTimer.title, x, y, w);
+		int cx = x + w / 2;
+		g.item("vowkeeper:potato_timer", cx - 86f, y + 6f, 28);
+		g.textScaledCentered(Pomodoro.clock(r[0]), cx + 6, y + 4, 4f, GOLD, true);
+		y += 44;
+		g.bar(x + 30, y, w - 60, 8, Math.min(1, r[0] / (r[1] * 60000.0)), GREEN, 0xFF20242A);
+		y += 14;
+		g.textCentered("Usually " + net.vowkeeper.core.Grading.durationText((int) r[1]) + ". Reward so far: " + HabitTimerScreen.pctNow(r[0], r[1]) + " %", cx, y, PARCH, false);
+		y += 16;
+		ui.button(g, cx - 104, y, 100, "Done", true, HabitTimerScreen::stop, "Stops the timer; the time counts.");
+		ui.button(g, cx + 4, y, 100, "Cancel", true, HabitTimerScreen::cancel, "Stops the timer without counting anything.");
+		return y + 24;
 	}
 
 	/** a run or a flow is going: the clock, what's next, and the stop button */
@@ -1234,7 +1300,7 @@ final class Pages {
 			Hud.toast("Token saved. Reading Super Productivity...", GREEN, "minecraft:tripwire_hook");
 		}, "In Super Productivity: Settings > Misc > Local REST API, copy the token, then click here.",
 			"Usually not needed: Vowkeeper finds the token by itself on this PC.",
-			"A pasted token is kept for this computer only (" + TokenStore.device() + "), so a game folder synced between computers keeps each computer's own token.") + 4;
+			"A pasted token is kept encrypted, for this computer only (" + TokenStore.device() + "), so a game folder synced between computers keeps each computer's own token and no other computer can read it.") + 4;
 		if (!TokenStore.get().isEmpty()) bx += ui.buttonAuto(g, bx, y, "Forget pasted token", true, () -> { TokenStore.clear(); ClientState.syncSoon(); },
 			"Go back to finding the token automatically", "Only on this computer; tokens pasted on other computers stay.") + 4;
 		bx += ui.buttonAuto(g, bx, y, "Read now", true, ClientState::syncSoon, "Read Super Productivity right away") + 4;
@@ -1272,7 +1338,30 @@ final class Pages {
 			"When a task is scheduled for right now, the game pauses with a short \"It's time\" notice (this is the one thing Vowkeeper opens by itself). "
 				+ "Only in singleplayer, where pausing is safe; on a server you only get the card. While a timer lock or a break screen is up, the notice appears on that screen instead.",
 			cfg.remindPause ? "On" : "Off", () -> { cfg.remindPause = !cfg.remindPause; cfg.save(); });
+		y = option(s, g, x, y, w, "Pause while timing a habit",
+			"Timing a habit (\"proportional\" in its name) pauses the game, so nothing happens while you're away. Resuming the game stops the timer and counts the time. "
+				+ "Off, or on a server: the game keeps running and you stop the timer with the Potato Timer.",
+			cfg.habitPause ? "On" : "Off", () -> { cfg.habitPause = !cfg.habitPause; cfg.save(); });
+		y = option(s, g, x, y, w, "Ask how long I'll play",
+			"When you join a world, a small question asks how long you want to play. The status panel counts down, you're told 5 minutes before the end and when time is up. "
+				+ "Leave on time (at least half of it played) and you get a little Favor, once a day.",
+			cfg.sessionAsk ? "On" : "Off", () -> { cfg.sessionAsk = !cfg.sessionAsk; cfg.save(); });
+		if (cfg.sessionAsk) y = option(s, g, x, y, w, "Warn 5 minutes before the end", "A card and a chime when 5 minutes of your play time are left.",
+			cfg.sessionWarn ? "On" : "Off", () -> { cfg.sessionWarn = !cfg.sessionWarn; cfg.save(); });
 		if (L != null) {
+			View av = ClientState.view;
+			String acc = VowbookScreen.access();
+			y = option(s, g, x, y, w, "How Vowkeeper opens",
+				"Relaxed: any way (K, /vow, the items, the altar). Slightly immersive: only the Vowbook, the Vow Altar and the Potato Timer open it (K and /vow don't). "
+					+ "Fully immersive: each item opens only its own part: the Vowbook for vows, habits, rating, progress, ledger and settings; the Vow Altar for the shop and Loot Caches; the Potato Timer for all timers. "
+					+ "\"/vow access relaxed\" always switches back.",
+				acc.equals("full") ? "Fully immersive" : acc.equals("slight") ? "Slightly immersive" : "Relaxed", () -> {
+					if (av == null || av.accessForced) return;
+					String next = acc.equals("relaxed") ? "slight" : acc.equals("slight") ? "full" : "relaxed";
+					av.access = next;
+					L.prefs.access = next;
+					ClientState.action("pref", "access", next.equals("slight") ? 1 : next.equals("full") ? 2 : 0);
+				});
 			y = s.heading(g, "GAMEPLAY", x, y, w);
 			y = option(s, g, x, y, w, "Chat messages", "Extra lines in chat (misses and warnings always show).", L.prefs.chat ? "On" : "Off",
 				() -> { L.prefs.chat = !L.prefs.chat; ClientState.action("pref", "chat", L.prefs.chat ? 1 : 0); });
@@ -1343,6 +1432,10 @@ final class Pages {
 		{"Task Flow", "On the Timer tab, \"Task Flow\" (or use the Flow Glass item: 2 glass, 1 sand and 4 sticks). Line up open tasks in the order you want to do them. Each needs an estimate: the one from Super Productivity, or your own for tasks that have none (kept in the Vowbook, never written to SP). Estimates are rounded up to 5 minutes and fitted into sessions. While the flow runs, tick each task off in SP: the flow moves on and compares the focus time it took with your estimate. Spot on (within a fifth) pays a bonus, close (within 40 %) about half, anything else nothing; a wrong estimate never costs anything. A flow session pays a quarter more than a Potato Timer session, finishing every task pays again, and a flow of 90 minutes or more ends with a Loot Cache. If tasks are left when the planned sessions are used up, the flow adds sessions (16 at most). The task rewards themselves are paid as always."},
 		{"Reminders", "A task with a time of day in Super Productivity gets a heads-up card 10 minutes before and another when it's time. When it's time, a singleplayer game also pauses with a short notice (Setup tab: Scheduled tasks; each part can be switched off). A reminder is never a deadline and costs nothing. During a locked timer session or a break the notice appears on that screen; the task your Task Flow is working on isn't announced. Timers keep running while the notice is up."},
 		{"Taking breaks", "While you play, Vowkeeper reminds you to rest your eyes (after 20 minutes at the screen), to get up and move (after 45 minutes) and to take a real break (after 2 hours). Each kind has its own clock: taking, skipping or missing one never moves another. The clocks count only time you're really at the screen (the game window is in front and you used the mouse or keys in the last 90 seconds), and being away long enough counts as that break: 2 minutes for the eyes, 4 for moving, 20 for a long break. A reminder is a small card at the top of the screen that never interrupts the game. Take it when you're somewhere safe: the break screen pauses a singleplayer world, counts down, and then pays Favor (eyes 3, moving 8, long break 15). If two are due at once, the bigger comes first and the other right after. Each kind has its own switch on the Setup tab, which also shows how long until the next one. During a Potato Timer run no reminders come; the clocks keep counting and a due reminder comes after the run."},
+		{"Timed habits", "A habit with \"proportional\" and its usual length in its bracket can be timed, e.g. \"Read (hard, 2/week, proportional 1h10m)\" in Super Productivity (also \"45m\", \"1:30\", \"2h\"); on your own list, edit a routine and set \"Timed\". Start the timer on the Potato Timer's \"Time a habit\" page, or with the small timer on the habit's row. In singleplayer the game pauses (Setup: \"Pause while timing a habit\"); resuming stops the timer. Otherwise the game keeps running and a right click on the Potato Timer stops it. The reward follows the time: half the usual length pays half, longer pays more, up to double. Under a quarter of the usual length doesn't count. Timed long enough, the habit counts as done for the day even if Super Productivity doesn't say so. While it's being timed, its payout waits; timing again the same day adds to it."},
+		{"The Potato Timer", "One item for all timers. Right click: the Potato Timer (focus sessions with breaks), or stop a habit being timed. Left click: the Task Flow (several tasks in a row). Its Timer page also times habits. An old Flow Glass turns into a Potato Timer when you use it."},
+		{"How Vowkeeper opens", "Setup tab, \"How Vowkeeper opens\". Relaxed: any way (K, /vow, the items, the altar). Slightly immersive: only the Vowbook, the Vow Altar and the Potato Timer open it. Fully immersive: each item opens only its own part: the Vowbook for vows, habits, rating questions, progress, the ledger and settings; the Vow Altar for the shop and Loot Caches; the Potato Timer for all timers. Rewards show wherever you open it. Lost an item? All three can be crafted. \"/vow access relaxed\" always switches back. A server can set it for everyone (accessMode in vowkeeper-server.json)."},
+		{"Play time", "Setup tab, \"Ask how long I'll play\" (off by default). When you join a world it asks how long you want to play; the status line counts down, a chime comes 5 minutes before the end and when time is up. Leave on time (at least half of it played, at most 5 minutes over) for +6 Favor, once a day."},
 		{"Your own wares", "In a singleplayer or LAN world you can sell any item at the Vow Altar, also items from other mods: select it in your hotbar, open the Altar tab, set an amount and a price, and click Add. The list is saved in config/vowkeeper-wares.json."},
 		{"Bonuses", "Streak: +5 % per day. Combo: the 2nd to 5th task of a day pays x1.1 to x1.4 (+1 step on a perfect habit day). Early bird: x1.2 when done a day before the deadline. Bounty: x2 and a Boon. Fortune's day: x1.5 for one project. Every reward rolls 90-120 %, and 10 % are Lucky (x2)."},
 		{"Debt and the Collector", "Restless (1+), Unsettled (50+) and Haunted (150+) bring hunger, fewer Loot Caches, a greyer world and, when Haunted, night raids and the Collector's Hound. Taken items wait in the vault for 72 hours: finish the task late or pay the ransom to get them back. Hiding valuables after the warning adds Debt. A Ward turns the Collector away once."},

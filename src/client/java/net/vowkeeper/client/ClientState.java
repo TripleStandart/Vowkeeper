@@ -120,6 +120,7 @@ public final class ClientState {
 
 	public static void onJoin() {
 		Breaks.reset();
+		Session.reset();
 		sessionFirst = true;
 		helloSent = false;
 		langSent = null;

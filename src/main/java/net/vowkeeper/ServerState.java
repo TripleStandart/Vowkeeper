@@ -161,6 +161,8 @@ public final class ServerState {
 		o.grades = d.L.grades;
 		o.recs = d.L.tasks;
 		o.parentMode = d.L.prefs.parentMode;
+		o.habitRecs = d.L.habits;
+		o.propMinPct = cfg.propMinPct;
 		if (cfg.noteTags != null) {
 			o.noteTags = new ArrayList<>();
 			for (String t : cfg.noteTags) if (t != null) o.noteTags.add(t.trim().replaceFirst("^#", "").toLowerCase(java.util.Locale.ROOT));
@@ -632,6 +634,14 @@ public final class ServerState {
 	}
 
 	public static void onLeave(ServerPlayer p) {
+		PD d0 = PLAYERS.get(p.getUUID());
+		if (d0 != null && d0.L != null) {
+			try {
+				net.vowkeeper.core.Event e = Engine.sessionLeave(d0.L, System.currentTimeMillis(), cfg, today(d0));
+				Moment m = e == null ? null : Moment.fromEvent(e);
+				if (m != null) Moment.push(d0.L, m, Math.random());
+			} catch (Exception ex) { Vowkeeper.LOG.error("Vowkeeper session time failed", ex); }
+		}
 		PD d = PLAYERS.remove(p.getUUID());
 		if (d != null) save(p.getUUID(), d);
 		Effects.clear(p);

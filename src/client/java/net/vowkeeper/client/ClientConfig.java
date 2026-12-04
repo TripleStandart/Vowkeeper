@@ -32,6 +32,12 @@ public class ClientConfig {
 	public int remindMinutes = 10;
 	/** when it's time: pause the game with a short notice (singleplayer only; a server can't be paused) */
 	public boolean remindPause = true;
+	/** timing a habit pauses the game (singleplayer); resuming stops the timer */
+	public boolean habitPause = true;
+	/** ask "how long do you want to play?" when joining a world; the last answer; a warning 5 minutes before the end */
+	public boolean sessionAsk = false;
+	public int sessionMin = 60;
+	public boolean sessionWarn = true;
 
 	private static ClientConfig instance;
 

@@ -37,7 +37,13 @@ public final class Gfx {
 	public void outline(int x, int y, int w, int h, int argb) { g.outline(x, y, w, h, argb); }
 
 	/** the player's language (see L10n); English text passes through unchanged when the language is English */
-	static String t(String s) { return s == null ? "" : net.vowkeeper.core.L10n.tr(s); }
+	static String t(String s) {
+		if (s == null) return "";
+		String r = net.vowkeeper.core.L10n.tr(s);
+		// immersive modes: K doesn't open the Vowbook, so hints point at the book instead
+		if (r.contains("[K]") && !"relaxed".equals(VowbookScreen.access())) r = r.replace("[K]", net.vowkeeper.core.L10n.tr("[Vowbook]"));
+		return r;
+	}
 
 	public int text(String s, int x, int y, int argb, boolean shadow) {
 		s = t(s);

@@ -84,6 +84,7 @@ public final class Actions {
 				}
 			}
 			case "pomo_start" -> {
+				if (L.habitTimer != null) { deny(p, "\"" + L.habitTimer.title + "\" is being timed. Stop that first."); return; }
 				// arg = "session:short:long:planned:lock" (minutes; lock 1/0). The lock can only be chosen here, at the start.
 				try {
 					String[] v = arg.split(":");
@@ -101,7 +102,39 @@ public final class Actions {
 					ServerState.toast(p, fl ? "Task Flow stopped" : "Potato run stopped", 0xFFC8B88A, fl ? "vowkeeper:flow_glass" : "vowkeeper:potato_timer");
 				}
 			}
+			case "session" -> {
+				// the play time chosen when joining (minutes; 0 = no limit)
+				L.sessionMin = Math.max(0, Math.min(12 * 60, a.num()));
+				L.sessionStart = System.currentTimeMillis();
+			}
+			case "habit_time" -> {
+				// timed habits: 1 = start timing habit `arg`, 0 = stop (pays by the time spent), 2 = cancel (nothing counted)
+				long now = System.currentTimeMillis();
+				if (a.num() == 1) {
+					net.vowkeeper.core.Snapshot.SHabit h = null;
+					if (d.snap != null) for (net.vowkeeper.core.Snapshot.SHabit x : d.snap.habits) if (x.id.equals(arg)) h = x;
+					String err = Engine.startTimer(L, h, ServerState.today(d), now);
+					if (err != null) { deny(p, err); return; }
+					ServerState.sound(p, "chime", 0.8f, 1.1f);
+					ServerState.toast(p, "Timing: " + h.title + " (usually " + net.vowkeeper.core.Grading.durationText(h.propMin) + ")", 0xFF8FD27A, "vowkeeper:potato_timer");
+				} else if (L.habitTimer != null) {
+					String title = L.habitTimer.title;
+					int min = Engine.stopTimer(L, now, a.num() == 2);
+					if (a.num() == 2) {
+						ServerState.sound(p, "fizzle", 0.6f, 1f);
+						ServerState.toast(p, "Timer cancelled: " + title, 0xFFC8B88A, "vowkeeper:potato_timer");
+					} else if (min < 1) {
+						ServerState.toast(p, "Less than a minute: nothing counted for " + title, 0xFFC8B88A, "vowkeeper:potato_timer");
+					} else {
+						ServerState.sound(p, "claim", 0.7f, 1f);
+						ServerState.toast(p, title + ": " + net.vowkeeper.core.Grading.durationText(min) + " timed. Open your Vowbook for the reward.", 0xFFFFD86A, "vowkeeper:potato_timer");
+					}
+					if (ServerState.own(d)) ServerState.runOwn(p); else ServerState.run(p, false);
+					return;
+				}
+			}
 			case "flow_start" -> {
+				if (L.habitTimer != null) { deny(p, "\"" + L.habitTimer.title + "\" is being timed. Stop that first."); return; }
 				// arg = "session:short:long:lock|taskId=minutes,taskId=minutes,..." in the order they'll be done.
 				// An estimate from SP wins; the minutes sent here are the player's own estimate for tasks that have none.
 				try {
@@ -178,6 +211,15 @@ public final class Actions {
 				if (arg.equals("wellEye")) L.well.eye = a.num() != 0;
 				if (arg.equals("wellMove")) L.well.move = a.num() != 0;
 				if (arg.equals("wellRest")) L.well.rest = a.num() != 0;
+				if (arg.equals("access")) {
+					if (!ServerState.cfg.accessMode.isEmpty()) { deny(p, "This server sets how Vowkeeper opens for everyone."); return; }
+					L.prefs.access = a.num() == 1 ? "slight" : a.num() == 2 ? "full" : "relaxed";
+					ServerState.toast(p, switch (L.prefs.access) {
+						case "slight" -> "Slightly immersive: Vowkeeper opens only with its items and the altar";
+						case "full" -> "Fully immersive: each item opens only its own part";
+						default -> "Relaxed: Vowkeeper opens any way (K, /vow, items, altar)";
+					}, 0xFFC8B88A, "vowkeeper:vowbook");
+				}
 			}
 			case "reset" -> reset(p, d);
 			case "celebrate" -> celebrate(L);
@@ -208,17 +250,10 @@ public final class Actions {
 			ServerState.toast(p, "New: a Potato Timer is in your inventory", 0xFFFFD86A, "vowkeeper:potato_timer");
 			ServerState.dirty(p);
 		}
-		if (L.gifts && !L.giftFlow) {
-			// worlds from before 1.6.0: the Flow Glass is new
-			L.giftFlow = true;
-			McCompat.give(p, new ItemStack(ModContent.FLOW_GLASS));
-			ServerState.toast(p, "New: a Flow Glass is in your inventory", 0xFFFFD86A, "vowkeeper:flow_glass");
-			ServerState.dirty(p);
-		}
+		// since 1.11.0 the Potato Timer also runs Task Flows (left click); no Flow Glass is given any more
+		L.giftFlow = true;
 		if (L.gifts) return;
 		L.gifts = true;
-		McCompat.give(p, new ItemStack(ModContent.FLOW_GLASS));
-		L.giftFlow = true;
 		McCompat.give(p, new ItemStack(ModContent.VOWBOOK));
 		McCompat.give(p, new ItemStack(ModContent.VOW_ALTAR_ITEM));
 		McCompat.give(p, new ItemStack(ModContent.POTATO_TIMER));
@@ -234,6 +269,7 @@ public final class Actions {
 	static final class VowForm {
 		String id, title, parent, period;
 		int grade, est, n = 1, every = 2;
+		int propMin;
 		Long deadline, scheduled;
 		boolean note, paused;
 		boolean[] weekdays;
@@ -288,6 +324,7 @@ public final class Actions {
 					? own.makeRoutine(f.title, f.grade, f.period, f.n, f.every, f.weekdays, now, id)
 					: own.editRoutine(f.id, f.title, f.grade, f.period, f.n, f.every, f.weekdays, f.paused);
 				if (err == null) {
+					own.setTiming(action.equals("routine_make") ? id[0] : f.id, f.propMin);
 					ServerState.sound(p, "chime", 0.8f, 0.9f);
 					if (action.equals("routine_make")) ServerState.toast(p, "Routine sworn: " + own.routine(id[0]).title, 0xFF8FD27A, "minecraft:oak_sapling");
 				}

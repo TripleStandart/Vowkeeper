@@ -72,13 +72,18 @@ public final class ModContent {
 	/** opens the Vowbook's Timer tab on the Task Flow (set by the client half) */
 	public static Runnable clientFlowOpener = () -> { };
 
-	/** The Flow Glass: an hourglass for a Task Flow (several tasks in a row, fitted into timer sessions). */
+	/** opens the Vowbook from the Vow Altar (set by the client half) */
+	public static Runnable clientAltarOpener = () -> { };
+
+	/** The Flow Glass (1.6.0 to 1.10.0). Since 1.11.0 the Potato Timer does both (left click = Task Flow): an old Flow
+	 *  Glass turns into a Potato Timer when it's used. Kept registered so old worlds don't lose the item silently. */
 	public static class FlowGlassItem extends Item {
 		public FlowGlassItem(Properties p) { super(p); }
 
 		@Override
 		public InteractionResult use(Level level, Player player, InteractionHand hand) {
 			if (level.isClientSide()) clientFlowOpener.run();
+			else player.setItemInHand(hand, new ItemStack(POTATO_TIMER));
 			return InteractionResult.SUCCESS;
 		}
 
@@ -101,7 +106,7 @@ public final class ModContent {
 
 		@Override
 		protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-			if (level.isClientSide()) clientOpener.run();
+			if (level.isClientSide()) clientAltarOpener.run();
 			return InteractionResult.SUCCESS;
 		}
 	}

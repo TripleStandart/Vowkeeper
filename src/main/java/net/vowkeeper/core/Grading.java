@@ -60,6 +60,8 @@ public final class Grading {
 	//   "Gym (hard, 3/week)"           three times a week (Monday to Sunday)
 	//   "Call mom (easy) (2/month)"    twice a calendar month
 	//   "Water plants (every 2 days)"  once in every 2-day stretch; also "every other day"
+	//   "Read (hard, 2/week, proportional 1h10m)"  can be timed in the game; 1 h 10 min is its usual length, and the
+	//                                  reward follows the time actually spent (see Engine: timed habits)
 	// Also understood: "3x week", "3 times a week", "3 per week", "weekly", "monthly", "daily".
 	// A bracket group with anything else in it is left alone (it's part of the name).
 
@@ -68,6 +70,8 @@ public final class Grading {
 		public int grade;
 		public String period;
 		public int n, every;
+		/** "proportional 1h10m": the habit can be timed, and this is its usual length in minutes (0 = not timed) */
+		public int propMin;
 		public String clean;
 		boolean periodSet;
 	}
@@ -85,9 +89,42 @@ public final class Grading {
 	private static final java.util.regex.Pattern EVERY_K = java.util.regex.Pattern.compile("^every\\s+(\\d+)\\s+days?$");
 	private static final java.util.regex.Pattern LAST_GROUP = java.util.regex.Pattern.compile("\\s*\\(([^()]*)\\)\\s*$");
 
+	private static final java.util.regex.Pattern PROP = java.util.regex.Pattern.compile("^(?:proportional|prop|timed)\\s*:?\\s*(.+)$");
+
+	/** "1h10m", "1h 10m", "70m", "70 min", "70", "1:10", "1.5h", "2 hours" -> minutes (0 = not understood) */
+	public static int parseDuration(String s) {
+		if (s == null) return 0;
+		String t = s.toLowerCase(java.util.Locale.ROOT).trim().replace(",", ".");
+		try {
+			var hm = java.util.regex.Pattern.compile("^(\\d+):(\\d{1,2})$").matcher(t);
+			if (hm.find()) return Integer.parseInt(hm.group(1)) * 60 + Integer.parseInt(hm.group(2));
+			if (t.matches("^\\d+$")) return Integer.parseInt(t);
+			var m = java.util.regex.Pattern.compile("^(?:(\\d+(?:\\.\\d+)?)\\s*(?:h|hr|hrs|hour|hours|std|stunden?))?\\s*(?:(\\d+)\\s*(?:m|min|mins|minutes?|minuten?))?$").matcher(t);
+			if (m.find() && (m.group(1) != null || m.group(2) != null)) {
+				double h = m.group(1) == null ? 0 : Double.parseDouble(m.group(1));
+				int mins = m.group(2) == null ? 0 : Integer.parseInt(m.group(2));
+				return (int) Math.round(h * 60) + mins;
+			}
+		} catch (Exception ignored) { }
+		return 0;
+	}
+
+	/** 70 -> "1h10m", 45 -> "45m", 120 -> "2h" */
+	public static String durationText(int min) {
+		int h = min / 60, m = min % 60;
+		return h == 0 ? m + "m" : m == 0 ? h + "h" : h + "h" + m + "m";
+	}
+
 	private static boolean parseToken(String tok, HabitSpec out) {
 		tok = tok.toLowerCase(java.util.Locale.ROOT).trim();
 		if (tok.isEmpty()) return true;
+		var pm = PROP.matcher(tok);
+		if (pm.find()) {
+			int min = parseDuration(pm.group(1));
+			if (min < 1 || min > 24 * 60) return false;
+			out.propMin = min;
+			return true;
+		}
 		for (int i = 1; i <= 5; i++) if (tok.equals(NAMES[i])) { out.grade = i; return true; }
 		if (tok.equals("daily") || tok.equals("every day")) { out.period = null; return true; }
 		if (tok.equals("weekly")) { out.period = "week"; out.n = 1; return true; }
@@ -120,7 +157,7 @@ public final class Grading {
 			if (!m.find()) break;
 			String inner = m.group(1);
 			HabitSpec trial = new HabitSpec();
-			trial.grade = out.grade; trial.period = out.period; trial.n = out.n; trial.every = out.every;
+			trial.grade = out.grade; trial.period = out.period; trial.n = out.n; trial.every = out.every; trial.propMin = out.propMin;
 			boolean ok = true;
 			for (String tok : (inner + ",").split("[,;]", -1)) {
 				if (!parseToken(tok, trial)) { ok = false; break; }
@@ -128,6 +165,7 @@ public final class Grading {
 			if (!ok) break;
 			// a bracket group further left never overrides one further right
 			if (out.grade == 0) out.grade = trial.grade;
+			if (out.propMin == 0) out.propMin = trial.propMin;
 			String low = inner.toLowerCase(java.util.Locale.ROOT);
 			if (!out.periodSet && (trial.period != null || low.contains("daily") || low.contains("every day"))) {
 				out.period = trial.period; out.n = trial.n; out.every = trial.every; out.periodSet = true;

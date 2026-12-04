@@ -61,6 +61,8 @@ public class Snapshot {
 		public String period;
 		public int n, every;
 		public boolean stopwatch;
+		/** a timed habit's usual length in minutes ("proportional 1h10m"), 0 = not timed */
+		public int propMin;
 		public Map<String, Double> values = new HashMap<>();
 	}
 
@@ -78,6 +80,17 @@ public class Snapshot {
 		public String parentMode = "ask";
 		/** SP tag names (lower case) that mark a list or a note */
 		public java.util.List<String> noteTags = java.util.List.of("note", "notes", "list", "lists");
+		/** the ledger's habit records (timed minutes per day), or null */
+		public Map<String, Ledger.HabitRec> habitRecs;
+		/** a timed session counts as doing the habit from this share of its usual length */
+		public int propMinPct = 25;
+	}
+
+	/** a day on which a timed habit was timed long enough counts as done, whatever SP says */
+	public static boolean timedDone(SHabit h, Ledger.HabitRec rec, String day, int minPct) {
+		if (h.propMin <= 0 || rec == null || rec.timed == null) return false;
+		Integer m = rec.timed.get(day);
+		return m != null && m * 100L >= (long) h.propMin * Math.max(1, minPct);
 	}
 
 	public static int tagGrade(SpData.Task task, SpData data, Map<String, Integer> gradeTags) {
@@ -218,7 +231,7 @@ public class Snapshot {
 		Grading.HabitSpec p = Grading.parseHabitTitle(c.title);
 		SHabit h = new SHabit();
 		h.id = c.id; h.title = p.clean; h.grade = p.grade; h.target = habitTarget(c); h.weekdays = c.weekdays;
-		h.period = p.period; h.n = p.n; h.every = p.every; h.stopwatch = c.stopwatch;
+		h.period = p.period; h.n = p.n; h.every = p.every; h.stopwatch = c.stopwatch; h.propMin = p.propMin;
 		if (h.period == null && c.freqPeriod != null && c.freqN != null) { h.period = c.freqPeriod; h.n = c.freqN; }
 		if (h.period != null) h.weekdays = null; // "3 times a week" means any days
 		return h;
@@ -274,11 +287,15 @@ public class Snapshot {
 			SHabit h = habitView(c);
 			for (String d : s.historyDays) if (c.values.containsKey(d)) h.values.put(d, c.values.get(d));
 			if (c.values.containsKey(s.today)) h.values.put(s.today, c.values.get(s.today));
+			// timed in the game long enough: counts as done that day
+			Ledger.HabitRec rec = opts.habitRecs == null ? null : opts.habitRecs.get(h.id);
+			if (h.propMin > 0 && rec != null && rec.timed != null)
+				for (String d : rec.timed.keySet()) if (timedDone(h, rec, d, opts.propMinPct)) h.values.merge(d, h.target, Math::max);
 			s.habits.add(h);
 			// only daily habits count toward a Perfect day
 			if (h.period == null && (h.weekdays == null || h.weekdays[s.dow.get(s.today)])) {
 				sched++;
-				if (c.values.getOrDefault(s.today, 0.0) >= h.target) kept++;
+				if (h.values.getOrDefault(s.today, 0.0) >= h.target) kept++;
 			}
 		}
 		s.perfectToday = sched > 0 && kept == sched;

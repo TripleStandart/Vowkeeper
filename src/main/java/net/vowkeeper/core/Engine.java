@@ -721,20 +721,25 @@ public final class Engine {
 		for (String day : withToday(s)) {
 			if (day.compareTo(hr.first) < 0 || hr.judged.contains(day)) continue;
 			boolean isToday = day.equals(s.today);
+			if (timing(L, h) && (isToday || day.equals(L.habitTimer.day))) continue; // being timed right now: paid when the timer stops
 			boolean kept = !isProtected(L, day, c.now) && h.values.getOrDefault(day, 0.0) >= h.target;
 			if (isToday && !kept) continue; // today isn't over yet
 			hr.judged.add(day);
 			if (kept) {
-				int amount = Grading.baseReward(w);
+				int base = Grading.baseReward(w);
+				int[] tm = timedMult(c, h, hr, day);
+				int amount = tm[0] > 0 ? (int) Math.max(1, Grading.round(base * tm[1] / 100.0)) : base;
+				int core = amount;
 				int call = isToday ? HabitCall.bonus(L, h.id, amount, day, c.now) : 0;
 				amount += call;
 				int[] gp = pay(c, amount, false);
-				if (isToday) { hr.paidDay = day; hr.paidAmt = gp[0]; hr.paidStreak = false; }
+				if (isToday) { hr.paidDay = day; hr.paidAmt = gp[0]; hr.paidStreak = false; hr.paidBase = base; hr.paidCore = core; }
 				L.stats.habits++;
 				keptDays.add(day);
 				if (call > 0 && L.stats.callsAnswered >= 15) deed(c, "on_call");
-				Event e = new Event("habit", "Habit done (" + day + "): " + h.title + ". +" + amount + " Favor." + (call > 0 ? " Answered its call: +" + call + "." : ""));
-				e.task = h.id; e.title = h.title; e.favor = amount; e.day = day; e.debtPaid = gp[1]; e.callBonus = call;
+				Event e = new Event("habit", "Habit done (" + day + "): " + h.title + ". +" + amount + " Favor." + (call > 0 ? " Answered its call: +" + call + "." : "")
+					+ (tm[0] > 0 ? " Timed " + Grading.durationText(tm[0]) + ": " + tm[1] + " %." : ""));
+				e.task = h.id; e.title = h.title; e.favor = amount; e.day = day; e.debtPaid = gp[1]; e.callBonus = call; e.timedMin = tm[0]; e.timedPct = tm[1];
 				c.events.add(e);
 				log(L, c.now, h.title, "Habit done", gp[0], -gp[1]);
 			}
@@ -787,6 +792,97 @@ public final class Engine {
 		hr.paidDay = null;
 	}
 
+	// ------------------------------------------------------------------ timed habits ("proportional 1h10m")
+	// A timed habit can be timed in the game (Potato Timer or Habits tab). Timed at least propMinPct (25 %) of its usual
+	// length, the day counts as done, and the reward follows the time: half the time = half the reward, longer = more, up
+	// to propMaxPct (200 %). Timed less than that, the timing is ignored (SP's own count still counts, at the normal reward).
+	// While it's being timed, today's payout waits, so it can be paid at the right size when the timer stops.
+
+	/** this habit is being timed right now */
+	static boolean timing(Ledger L, Snapshot.SHabit h) {
+		return L.habitTimer != null && h.id.equals(L.habitTimer.id);
+	}
+
+	/** {minutes timed that day, reward in percent}; {0, 100} when the timing doesn't count */
+	static int[] timedMult(Ctx c, Snapshot.SHabit h, Ledger.HabitRec hr, String day) {
+		if (h.propMin <= 0 || hr.timed == null) return new int[]{0, 100};
+		Integer m = hr.timed.get(day);
+		int minPct = c.cfg.propMinPct, maxPct = Math.max(100, c.cfg.propMaxPct);
+		if (m == null || m * 100L < (long) h.propMin * Math.max(1, minPct)) return new int[]{0, 100};
+		int pct = (int) Math.min(maxPct, Math.round(m * 100.0 / h.propMin));
+		return new int[]{m, pct};
+	}
+
+	/** today was already paid, and has been timed (longer) since: pay the difference. Never takes anything back. */
+	static void topUp(Ctx c, Snapshot.SHabit h, Ledger.HabitRec hr) {
+		if (hr.paidDay == null || !hr.paidDay.equals(c.snap.today) || hr.paidBase <= 0 || timing(c.L, h)) return;
+		int[] tm = timedMult(c, h, hr, c.snap.today);
+		if (tm[0] <= 0) return;
+		int want = (int) Math.max(1, Grading.round(hr.paidBase * tm[1] / 100.0));
+		if (want <= hr.paidCore) return;
+		int add = want - hr.paidCore;
+		hr.paidCore = want;
+		int[] gp = pay(c, add, false);
+		hr.paidAmt += gp[0];
+		Event e = new Event("habit-timed", h.title + " timed for " + Grading.durationText(tm[0]) + " (" + tm[1] + " %): +" + add + " Favor.");
+		e.task = h.id; e.title = h.title; e.favor = add; e.day = c.snap.today; e.debtPaid = gp[1]; e.timedMin = tm[0]; e.timedPct = tm[1];
+		c.events.add(e);
+		log(c.L, c.now, h.title, "Habit timed", gp[0], -gp[1]);
+	}
+
+	/**
+	 * Starts timing a timed habit. Returns null, or why not.
+	 */
+	public static String startTimer(Ledger L, Snapshot.SHabit h, String day, long now) {
+		if (h == null) return "That habit is gone.";
+		if (h.propMin <= 0) return "Only habits with \"proportional\" and a usual length in their name can be timed.";
+		if (L.habitTimer != null) return "\"" + L.habitTimer.title + "\" is being timed already. Stop it first.";
+		if (Pomodoro.active(L.pomo)) return "A Potato Timer run is going. Stop it first, or time the habit afterwards.";
+		Ledger.HabitTimer t = new Ledger.HabitTimer();
+		t.id = h.id; t.title = h.title; t.day = day; t.start = now; t.propMin = h.propMin;
+		L.habitTimer = t;
+		return null;
+	}
+
+	/**
+	 * Stops the habit timer. Returns the minutes counted (0 when cancelled or shorter than a minute). The minutes are
+	 * added to the day the timer was started on; the next judging pays them.
+	 */
+	public static int stopTimer(Ledger L, long now, boolean cancel) {
+		Ledger.HabitTimer t = L.habitTimer;
+		if (t == null) return 0;
+		L.habitTimer = null;
+		if (cancel) return 0;
+		int min = (int) Math.min(24 * 60, Math.max(0, (now - t.start) / 60000L));
+		if (min < 1) return 0;
+		Ledger.HabitRec hr = L.habits.get(t.id);
+		if (hr == null) { hr = new Ledger.HabitRec(); hr.first = t.day; L.habits.put(t.id, hr); }
+		if (hr.timed == null) hr.timed = new java.util.HashMap<>();
+		hr.timed.merge(t.day, min, Integer::sum);
+		return min;
+	}
+
+	/**
+	 * The player leaves the game. With a chosen play time, leaving on time (at least half of it played, at most 5 minutes
+	 * over) pays a little Favor, once a day. Returns the event, or null.
+	 */
+	public static Event sessionLeave(Ledger L, long now, Config cfg, String today) {
+		if (L.sessionMin <= 0 || L.sessionStart <= 0) return null;
+		long played = now - L.sessionStart, meant = L.sessionMin * 60000L;
+		L.sessionMin = 0;
+		if (cfg.sessionReward <= 0 || today.equals(L.sessionPaidDay) || played < meant / 2 || played > meant + 5 * 60000L) return null;
+		L.sessionPaidDay = today;
+		int amount = cfg.sessionReward;
+		int paid = L.debt > 0 ? Math.min(L.debt, amount / 2) : 0;
+		L.debt -= paid;
+		L.favor += amount - paid;
+		L.lifetime += amount;
+		log(L, now, "Play time kept", "Left on time", amount - paid, -paid);
+		Event e = new Event("session", "Left on time: +" + amount + " Favor.");
+		e.favor = amount;
+		return e;
+	}
+
 	static void judgeHabits(Ctx c) {
 		Ledger L = c.L;
 		Snapshot s = c.snap;
@@ -800,10 +896,13 @@ public final class Engine {
 			}
 			hr.title = h.title;
 			unlogged(c, h, hr);
+			topUp(c, h, hr);
+			if (hr.timed != null && hr.timed.size() > 16) hr.timed.keySet().removeIf(d -> d.compareTo(Days.addDays(s.today, -15)) < 0);
 			if (h.period != null) { judgePeriodic(c, h, hr, keptDays); continue; }
 			for (String day : withToday(s)) {
 				if (day.compareTo(hr.first) < 0 || hr.judged.contains(day)) continue;
 				boolean isToday = day.equals(s.today);
+				if (timing(L, h) && (isToday || day.equals(L.habitTimer.day))) continue; // being timed right now: paid when the timer stops
 				int dow = s.dow.get(day);
 				double val = h.values.getOrDefault(day, 0.0);
 				// today is paid the moment it's done; anything else about today waits until the day is over
@@ -815,18 +914,23 @@ public final class Engine {
 					hr.streak++;
 					if (isToday) { hr.paidDay = day; hr.paidStreak = true; }
 					double bonus = Math.min(0.5, 0.1 * Math.floor(hr.streak / 7.0));
-					int amount = (int) Math.max(1, Grading.round(Grading.baseReward(w) * (1 + bonus)));
+					int base = (int) Math.max(1, Grading.round(Grading.baseReward(w) * (1 + bonus)));
+					int[] tm = timedMult(c, h, hr, day);
+					int amount = tm[0] > 0 ? (int) Math.max(1, Grading.round(base * tm[1] / 100.0)) : base;
+					int core = amount;
 					int call = isToday ? HabitCall.bonus(L, h.id, amount, day, c.now) : 0;
 					amount += call;
 					int[] gp = pay(c, amount, false);
-					if (isToday) hr.paidAmt = gp[0];
+					if (isToday) { hr.paidAmt = gp[0]; hr.paidBase = base; hr.paidCore = core; }
 					L.stats.habits++;
 					keptDays.add(day);
 					if (hr.streak >= 7) deed(c, "habit_week");
 					if (call > 0 && L.stats.callsAnswered >= 15) deed(c, "on_call");
 					Event e = new Event("habit", "Habit kept (" + day + "): " + h.title + ". +" + amount + " Favor"
-						+ (hr.streak >= 3 ? ", " + hr.streak + "-day habit streak" : "") + "." + (call > 0 ? " Answered its call: +" + call + "." : ""));
+						+ (hr.streak >= 3 ? ", " + hr.streak + "-day habit streak" : "") + "." + (call > 0 ? " Answered its call: +" + call + "." : "")
+						+ (tm[0] > 0 ? " Timed " + Grading.durationText(tm[0]) + ": " + tm[1] + " %." : ""));
 					e.task = h.id; e.title = h.title; e.favor = amount; e.day = day; e.streak = hr.streak; e.debtPaid = gp[1]; e.callBonus = call;
+					e.timedMin = tm[0]; e.timedPct = tm[1];
 					c.events.add(e);
 					log(L, c.now, h.title, "Habit kept", gp[0], -gp[1]);
 				} else if (val >= h.target / 2) {

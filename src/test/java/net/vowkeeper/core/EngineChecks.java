@@ -190,6 +190,7 @@ public final class EngineChecks {
 		l10nChecks();
 		ownVowChecks();
 		habitCallChecks();
+		timedHabitChecks();
 		wellnessChecks();
 		subtaskChecks();
 		habitSameDayChecks();
@@ -773,6 +774,82 @@ public final class EngineChecks {
 		check(own.toSpData(ZONE.getId(), after, null).counters.get(0).values.isEmpty(), "un-logging removes it");
 		own.makeRoutine("Water", 1, "days", 1, 14, null, t, id);
 		check(OwnVows.bracket(own.routine(id[0])).equals(" (trivial, every 14 days)") && Grading.parseHabitTitle("Water (trivial, every 14 days)").every == 14, "once every two weeks");
+	}
+
+	/** timed habits: "proportional 1h10m" in the name; the reward follows the time spent */
+	static void timedHabitChecks() {
+		Grading.HabitSpec sp = Grading.parseHabitTitle("Read (hard, 2/week, proportional 1h10m)");
+		check(sp.propMin == 70 && sp.grade == 4 && "week".equals(sp.period) && sp.n == 2 && sp.clean.equals("Read"), "\"proportional 1h10m\" is read with grade and frequency");
+		check(Grading.parseHabitTitle("Walk (easy, proportional 45m)").propMin == 45 && Grading.parseHabitTitle("Yoga (medium) (proportional 1:30)").propMin == 90
+			&& Grading.parseHabitTitle("Run (proportional 2h)").propMin == 120 && Grading.parseHabitTitle("Nap (proportional soon)").propMin == 0,
+			"durations: 45m, 1:30, 2h; nonsense isn't a duration");
+		check(Grading.parseHabitTitle("Nap (proportional soon)").clean.equals("Nap (proportional soon)"), "a bracket that isn't understood stays part of the name");
+		check(Grading.durationText(70).equals("1h10m") && Grading.durationText(45).equals("45m") && Grading.durationText(120).equals("2h"), "duration text");
+
+		TestApi api = new TestApi();
+		long M = 60000L;
+		Snapshot.Opts o = opts0();
+		Ledger L = new Ledger();
+		o.recs = L.tasks;
+		o.habitRecs = L.habits;
+		long mon = at(2026, 11, 2, 9);
+		String d0 = Days.dayKey(mon, 0, ZONE);
+		SpData d = new SpData();
+		d.counters.add(SpData.parseCounter(j("{\"id\":\"read\",\"title\":\"Read (medium, proportional 1h)\",\"isEnabled\":true,\"countOnDay\":{},\"streakMinValue\":1}")));
+		d.counters.add(SpData.parseCounter(j("{\"id\":\"plain\",\"title\":\"Floss (medium)\",\"isEnabled\":true,\"countOnDay\":{},\"streakMinValue\":1}")));
+		Engine.process(L, Snapshot.build(d, o, mon), mon, api);
+		Engine.process(L, Snapshot.build(d, o, mon + M), mon + M, api);
+		Snapshot s = Snapshot.build(d, o, mon + M);
+		Snapshot.SHabit read = s.habits.get(0), plain = s.habits.get(1);
+		int base = Grading.baseReward(Grading.habitWeight(3));
+		check(Engine.startTimer(L, plain, d0, mon) != null, "a habit without a usual length can't be timed");
+		check(Engine.startTimer(L, read, d0, mon + 2 * M) == null && L.habitTimer != null, "a timed habit starts its timer");
+		check(Engine.startTimer(L, read, d0, mon + 3 * M) != null, "only one timer at a time");
+		// marked done in SP while it's being timed: the payout waits for the timer
+		d.counters.get(0).values.put(d0, 1.0);
+		List<Event> ev = Engine.process(L, Snapshot.build(d, o, mon + 20 * M), mon + 20 * M, api);
+		check(find(ev, "habit") == null, "while it's being timed, the habit isn't paid yet");
+		// stopped after 30 of 60 minutes: half the reward
+		check(Engine.stopTimer(L, mon + 32 * M, false) == 30 && L.habitTimer == null, "stopping counts the minutes");
+		ev = Engine.process(L, Snapshot.build(d, o, mon + 33 * M), mon + 33 * M, api);
+		Event h = find(ev, "habit");
+		check(h != null && h.timedMin == 30 && h.timedPct == 50 && h.favor == Math.max(1, Math.round(base * 0.5)), "30 of 60 minutes: half the reward (" + (h == null ? "none" : h.favor + " of " + base) + ")");
+		// timed again the same day: the rest is paid on top, up to double
+		Engine.startTimer(L, read, d0, mon + 40 * M);
+		Engine.stopTimer(L, mon + 140 * M, false);
+		ev = Engine.process(L, Snapshot.build(d, o, mon + 141 * M), mon + 141 * M, api);
+		Event top = find(ev, "habit-timed");
+		check(top != null && top.timedMin == 130 && top.timedPct == 200 && top.favor == 2 * base - Math.max(1, Math.round(base * 0.5)),
+			"more time the same day pays the difference, capped at double (" + (top == null ? "none" : top.favor) + ")");
+		// cancel: nothing counts
+		Engine.startTimer(L, read, d0, mon + 150 * M);
+		check(Engine.stopTimer(L, mon + 200 * M, true) == 0 && L.habits.get("read").timed.get(d0) == 130, "a cancelled timer counts nothing");
+		// next day: timed long enough counts as done even if SP doesn't say so; too short doesn't
+		long tue = mon + 24 * 60 * M;
+		String d1 = Days.dayKey(tue, 0, ZONE);
+		Engine.startTimer(L, read, d1, tue);
+		Engine.stopTimer(L, tue + 10 * M, false);
+		ev = Engine.process(L, Snapshot.build(d, o, tue + 11 * M), tue + 11 * M, api);
+		check(find(ev, "habit") == null, "10 of 60 minutes (under 25 %) doesn't count as doing it");
+		Engine.startTimer(L, read, d1, tue + 20 * M);
+		Engine.stopTimer(L, tue + 80 * M, false);
+		ev = Engine.process(L, Snapshot.build(d, o, tue + 81 * M), tue + 81 * M, api);
+		h = find(ev, "habit");
+		check(h != null && h.timedMin == 70 && h.timedPct == 117, "timed 70 of 60 minutes counts as done without SP, at 117 %");
+		// done in SP without the timer: the normal reward
+		long wed = tue + 24 * 60 * M;
+		String d2 = Days.dayKey(wed, 0, ZONE);
+		d.counters.get(0).values.put(d2, 1.0);
+		ev = Engine.process(L, Snapshot.build(d, o, wed), wed, api);
+		h = find(ev, "habit");
+		check(h != null && h.timedMin == 0 && h.callBonus == 0, "done in SP without timing: paid as usual");
+		// own list: a timed routine carries its length in the bracket
+		OwnVows own = new OwnVows();
+		String[] id = new String[1];
+		own.makeRoutine("Read", 3, "week", 2, 2, null, mon, id);
+		own.setTiming(id[0], 70);
+		check(OwnVows.bracket(own.routine(id[0])).equals(" (medium, 2/week, proportional 1h10m)")
+			&& Grading.parseHabitTitle("Read" + OwnVows.bracket(own.routine(id[0]))).propMin == 70, "an own routine's usual length goes into its bracket");
 	}
 
 	/** habit calls: a weighted pick, a window with a bonus, and nothing lost when the window passes */

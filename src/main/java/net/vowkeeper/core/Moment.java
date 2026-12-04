@@ -21,7 +21,7 @@ public class Moment {
 	public int sumDone, sumFavor, sumMissed, sumDebt;
 
 	public static final Set<String> BAD = Set.of("miss", "linger", "habit-miss", "forfeit", "raid");
-	public static final Set<String> GOOD = Set.of("done", "redeem", "habit", "levelup", "deed", "trial", "milestone");
+	public static final Set<String> GOOD = Set.of("done", "redeem", "habit", "levelup", "deed", "trial", "milestone", "habit-timed");
 
 	public static final double COUNT_START = 0.45, COUNT_DUR = 1.0, CHIP_GAP = 0.28;
 
@@ -45,10 +45,19 @@ public class Moment {
 			case "habit" -> {
 				m.headline = "HABIT KEPT"; m.favor = e.favor; m.streak = e.streak; m.sub = e.day;
 				if (e.callBonus > 0) m.bonuses.add("Habit call +" + e.callBonus);
+				if (e.timedMin > 0) m.bonuses.add("Timed " + Grading.durationText(e.timedMin) + ": " + e.timedPct + " %");
+			}
+			case "habit-timed" -> {
+				m.kind = "habit"; m.headline = "TIMED HABIT"; m.favor = e.favor; m.sub = e.day;
+				m.bonuses.add("Timed " + Grading.durationText(e.timedMin) + ": " + e.timedPct + " %");
 			}
 			case "levelup" -> {
 				m.headline = "LEVEL UP!"; m.title = "Diligence level " + e.level;
 				m.sub = "You are now " + e.title; m.cache = e.rarity;
+			}
+			case "session" -> {
+				m.kind = "deed"; m.headline = "LEFT ON TIME"; m.favor = e.favor;
+				m.sub = "You played as long as you meant to, and stopped.";
 			}
 			case "deed" -> {
 				m.headline = "DEED UNLOCKED"; m.favor = e.favor;

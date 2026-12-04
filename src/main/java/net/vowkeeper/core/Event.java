@@ -14,6 +14,8 @@ public class Event {
 	public boolean flow;
 	/** a habit done within its call's window: the extra Favor */
 	public int callBonus;
+	/** a timed habit: minutes timed, and the reward as a share of the normal one */
+	public int timedMin, timedPct;
 	public String cache, rarity, deed, day, newTier, vault;
 	/** periodic habit goals: done of goal, "3 times a week" */
 	public int done, goal;

@@ -32,6 +32,31 @@ public class VowbookScreen extends Screen {
 	static final String[] TAB_ICONS = {"minecraft:writable_book", "minecraft:oak_sapling", "vowkeeper:potato_timer", "minecraft:chest",
 		"minecraft:experience_bottle", "minecraft:emerald", "minecraft:ender_eye", "minecraft:comparator"};
 	static String tab = "vows";
+	/** how the Vowbook was opened: "key" (K or /vow), "book", "altar", "timer" */
+	static String via = "key";
+
+	/** the access setting in force: "relaxed" | "slight" | "full" */
+	static String access() {
+		View v = ClientState.view;
+		return v == null || v.access == null ? "relaxed" : v.access;
+	}
+
+	/** in "fully immersive", each item opens only its own part */
+	static boolean allowed(String t) {
+		if (!"full".equals(access()) || "key".equals(via)) return true;
+		return switch (via) {
+			case "altar" -> t.equals("altar") || t.equals("loot");
+			case "timer" -> t.equals("timer");
+			default -> !(t.equals("altar") || t.equals("loot") || t.equals("timer"));
+		};
+	}
+
+	static int[] shownTabs() {
+		int[] out = new int[TABS.length];
+		int n = 0;
+		for (int i = 0; i < TABS.length; i++) if (allowed(TABS[i])) out[n++] = i;
+		return java.util.Arrays.copyOf(out, n);
+	}
 	static final Map<String, Integer> SCROLL = new HashMap<>();
 
 	public static final int GOLD = 0xFFFFD86A, PARCH = 0xFFF0E6CC, DIM = 0xFF9A8F74, FAINT = 0xFF6A6052, RED = 0xFFEF7A68,
@@ -104,18 +129,19 @@ public class VowbookScreen extends Screen {
 		if (player.m != null) {
 			int remaining = L == null ? 1 : L.moments.size();
 			player.draw(g, ui, px + 4, py + 4, pw - 8, ph - 8, dt, remaining, this::collect, this::collectAll);
-		} else if (cards.active()) {
+		} else if (cards.active() && allowed("loot")) {
 			refreshCards(L);
 			if (cards.active()) cards.draw(g, ui, px + 4, py + 4, pw - 8, ph - 8, dt, L == null ? 0 : L.rerolls, cards::close);
-		} else if (L != null && nextParentQuestion(L) != null) {
+		} else if (L != null && allowed("vows") && nextParentQuestion(L) != null) {
 			parentPrompt(g, L, nextParentQuestion(L));
-		} else if (L != null && nextGradeQuestion(L) != null) {
+		} else if (L != null && allowed("vows") && nextGradeQuestion(L) != null) {
 			String id = nextGradeQuestion(L);
 			gradePrompt(g, L, id, gradeMode(L, id));
-		} else if (L != null && nextDriftQuestion() != null) {
+		} else if (L != null && allowed("vows") && nextDriftQuestion() != null) {
 			driftPrompt(g, L, nextDriftQuestion());
 		} else {
-			if (playedMoments && L != null && !L.picks.isEmpty()) { playedMoments = false; cards.open(L.picks.get(0)); }
+			if (playedMoments && L != null && !L.picks.isEmpty() && allowed("loot")) { playedMoments = false; cards.open(L.picks.get(0)); }
+			if (!allowed(tab)) tab = TABS[shownTabs()[0]];
 			playedMoments = false;
 			header(g, L);
 			tabs(g, L);
@@ -186,11 +212,13 @@ public class VowbookScreen extends Screen {
 
 	void tabs(Gfx g, Ledger L) {
 		int y = py + 48;
-		int n = TABS.length;
+		int[] shown = shownTabs();
+		int n = shown.length;
 		int tw = (pw - 12) / n;
 		View v = ClientState.view;
-		for (int i = 0; i < n; i++) {
-			int x = px + 6 + i * tw;
+		for (int k = 0; k < n; k++) {
+			int i = shown[k];
+			int x = px + 6 + k * tw;
 			boolean sel = TABS[i].equals(tab);
 			final String id = TABS[i];
 			boolean hov = ui.region(x, y, tw - 2, 18, () -> { if (!tab.equals(id)) { tab = id; Sfx.play("page", 0.6f, 1f); } }, null, tabTip(i, L, v));

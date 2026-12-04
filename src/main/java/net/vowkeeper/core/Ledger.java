@@ -70,6 +70,12 @@ public class Ledger {
 
 	/** the habit call that's open right now, or null */
 	public Call call;
+	/** the habit being timed right now, or null */
+	public HabitTimer habitTimer;
+	/** play time chosen for this session ("how long do you want to play?"): start, minutes; the day it last paid */
+	public long sessionStart;
+	public int sessionMin;
+	public String sessionPaidDay;
 	/** when the next habit call may come; the day key and number of calls today; the habit called last */
 	public long nextCallAt;
 	public String callsDay, lastCallId;
@@ -178,6 +184,17 @@ public class Ledger {
 		public boolean paidStreak;
 		/** weekly / monthly / every-N-days periods already judged */
 		public List<String> periods = new ArrayList<>();
+		/** timed habits: minutes timed in the game per day (about two weeks are kept) */
+		public Map<String, Integer> timed = new HashMap<>();
+		/** today's payout before the timing multiplier, and after it (before a habit call's bonus) */
+		public int paidBase, paidCore;
+	}
+
+	/** a timed habit being timed right now (one at a time) */
+	public static class HabitTimer {
+		public String id, title, day;
+		public long start;
+		public int propMin;
 	}
 
 	public static class Pick {
@@ -261,6 +278,10 @@ public class Ledger {
 		public String source = "sp";
 		/** the player's time zone (own list: days roll over at their midnight); null = the server's */
 		public String zone;
+		/** how the Vowbook can be opened: "relaxed" (any way), "slight" (only by the items and the altar),
+		 *  "full" (each item opens only its own part: book = vows, habits, progress, ledger, settings; altar = shop and
+		 *  Loot Caches; Potato Timer = timers) */
+		public String access = "relaxed";
 	}
 
 	/** Fill in anything missing from older saves (Gson leaves absent fields at their defaults or null). */
@@ -271,6 +292,7 @@ public class Ledger {
 		if (own.vows == null) own.vows = new java.util.ArrayList<>();
 		if (own.routines == null) own.routines = new java.util.ArrayList<>();
 		if (habits == null) habits = new HashMap<>();
+		for (HabitRec hr : habits.values()) if (hr.timed == null) hr.timed = new HashMap<>();
 		if (picks == null) picks = new ArrayList<>();
 		if (boons == null) boons = new ArrayList<>();
 		if (momentum == null) momentum = new ArrayList<>();
