@@ -104,6 +104,8 @@ public final class Hud {
 				+ " (" + HabitTimerScreen.pctNow(r[0], r[1]) + " %)  -  right-click the Potato Timer to stop"});
 		String sess = Session.hudLine();
 		if (sess != null) lines.add(new String[]{"minecraft:clock", sess});
+		String kw = KweztStatus.line();
+		if (kw != null) lines.add(new String[]{KweztStatus.locked() ? "minecraft:barrier" : "minecraft:emerald", g.fit(kw, sw - 60)});
 		int y = sh - 64 - lines.size() * 13;
 		for (String[] l : lines) {
 			int tw = g.width(l[1]) + 22, x = (sw - tw) / 2;

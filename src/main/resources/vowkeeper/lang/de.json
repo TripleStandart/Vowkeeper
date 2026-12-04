@@ -1425,5 +1425,8 @@
 "{0}: {1} timed. Open your Vowbook for the reward.": "{0}: {1} gestoppt. Öffne dein Schwurbuch für die Belohnung.",
 "{0}d": "{0}T",
 "{0}d {1}h": "{0}T {1}h",
-"{0}h {1}m": "{0}h {1}m"
+"{0}h {1}m": "{0}h {1}m",
+"Kwezt boon: {0}": "Kwezt-Gabe: {0}",
+"Show Kwezt status": "Kwezt-Status zeigen",
+"If you use the Kwezt app: a line above the hotbar with your Kwezt Favor, Debt, level, buffs and next quest, while Kwezt runs on this computer. Kwezt shop boons (diamonds, food, full health...) arrive in single-player worlds either way. Kwezt's numbers are separate from Vowkeeper's.": "Wenn du die Kwezt-App nutzt: eine Zeile über der Schnellleiste mit deiner Kwezt-Gunst, Schuld, Stufe, Boni und der nächsten Aufgabe, solange Kwezt auf diesem Computer läuft. Gaben aus dem Kwezt-Laden (Diamanten, Essen, volle Gesundheit...) kommen in Einzelspielerwelten so oder so an. Kwezts Zahlen sind von Vowkeepers getrennt."
 }

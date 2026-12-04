@@ -1,4 +1,4 @@
-# Vowkeeper 1.9.0: Taskbound for Minecraft Java 26.3 (Fabric)
+# Vowkeeper 1.12.0: Taskbound for Minecraft Java 26.3 (Fabric)
 
 Your Super Productivity tasks and habits are your **vows**. Keep them and you earn Favor, Loot Caches and Boons. Break a graded one and the **Collector** takes a share of the ores and ingots you carry. Vowkeeper only ever *reads* from Super Productivity.
 
@@ -9,6 +9,12 @@ Sister mods: **Taskbound** (Vintage Story) and **Oathbound** (Luanti / Minecloni
 Ready-made jars are on the repository's **Releases** page (on GitHub: the repository's main page, "Releases" on the right). Each release says which Minecraft, Fabric Loader and Fabric API versions it needs. You only need to build it yourself if you want to change the code (see GETTING_STARTED.md).
 
 Every push to `main` is built and tested by GitHub Actions (`.github/workflows/build.yml`). When `mod_version` in `gradle.properties` changes, a release `vX.Y.Z` is published automatically with the jar, using that version's "What's new" section below as its notes.
+
+## What's new in 1.12.0
+
+- **Kwezt link.** If you also use the Kwezt app (the stand-alone task and habit app), boons you buy in Kwezt's shop under "In your games" now arrive in Minecraft: 5 diamonds, 16 iron ingots, 16 bread, 32 torches, a golden apple, 16 bottles o' enchanting, or full health and food. They come within a few seconds in a single-player world, with a toast, a chime and a chat line, and each boon is given exactly once.
+- **Kwezt status line.** While Kwezt's helper runs on the same computer, a line above the hotbar shows your Kwezt Favor, Debt, level, buffs (combo, Momentum, Double, Bounty) and next quest, and says when Kwezt has locked games. Setup tab: "Show Kwezt status".
+- Kwezt stays in charge of its own numbers: nothing you do in Minecraft earns Kwezt Favor, and Vowkeeper's own Favor, Debt and Altar are unchanged. The files live in the `kwezt` folder next to your `mods` folder. Set-up steps: KWEZT.md.
 
 ## What's new in 1.11.0
 
