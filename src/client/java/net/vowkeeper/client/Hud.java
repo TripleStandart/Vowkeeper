@@ -58,7 +58,8 @@ public final class Hud {
 		if (!"hidden".equals(cfg.hudPosition)) panel(g, mc, w, h, cfg, L);
 		toasts(g, mc, w);
 		breakCard(g, w, L);
-		smallCards(g, w, h, L);
+		// with the panel hidden, the timers still show as small cards above the hotbar
+		if ("hidden".equals(cfg.hudPosition)) smallCards(g, w, h, L);
 		boolean breakShown = L != null && ClientState.view != null && Breaks.offered() != null;
 		Reminders.hudCard(g, w, breakShown ? 74 : 30);
 	}
@@ -96,16 +97,26 @@ public final class Hud {
 	}
 
 	/** the habit timer (when the game isn't paused for it) and the play-time countdown, bottom middle above the hotbar */
-	static void smallCards(Gfx g, int sw, int sh, Ledger L) {
-		java.util.List<String[]> lines = new java.util.ArrayList<>();
+	/** timer rows shared by the panel and the small cards: {icon, text, clock on the right or "", ARGB hex} */
+	static java.util.List<String[]> timerRows(Ledger L) {
+		java.util.List<String[]> rows = new java.util.ArrayList<>();
 		long[] r = HabitTimerScreen.running();
 		if (r != null && L != null && L.habitTimer != null)
-			lines.add(new String[]{"vowkeeper:potato_timer", "Timing " + L.habitTimer.title + ": " + net.vowkeeper.core.Pomodoro.clock(r[0])
-				+ " (" + HabitTimerScreen.pctNow(r[0], r[1]) + " %)  -  right-click the Potato Timer to stop"});
-		String sess = Session.hudLine();
-		if (sess != null) lines.add(new String[]{"minecraft:clock", sess});
+			rows.add(new String[]{"vowkeeper:potato_timer", "Timing " + L.habitTimer.title + "  " + HabitTimerScreen.pctNow(r[0], r[1]) + " %",
+				net.vowkeeper.core.Pomodoro.clock(r[0]), "FF8FD27A"});
+		if (Session.endAt > 0 && ClientConfig.get().sessionAsk) {
+			long left = Session.endAt - System.currentTimeMillis();
+			rows.add(left > 0 ? new String[]{"minecraft:clock", "Play time left", net.vowkeeper.core.Pomodoro.clock(left), left < 5 * 60000L ? "FFF0B860" : "FFF0E6CC"}
+				: new String[]{"minecraft:clock", "Play time is up: time to leave", "", "FFEF7A68"});
+		}
 		String kw = KweztStatus.line();
-		if (kw != null) lines.add(new String[]{KweztStatus.locked() ? "minecraft:barrier" : "minecraft:emerald", g.fit(kw, sw - 60)});
+		if (kw != null) rows.add(new String[]{KweztStatus.locked() ? "minecraft:barrier" : "minecraft:emerald", kw, "", KweztStatus.locked() ? "FFEF7A68" : "FF8FD27A"});
+		return rows;
+	}
+
+	static void smallCards(Gfx g, int sw, int sh, Ledger L) {
+		java.util.List<String[]> lines = new java.util.ArrayList<>();
+		for (String[] t : timerRows(L)) lines.add(new String[]{t[0], g.fit(t[2].isEmpty() ? t[1] : t[1] + ": " + t[2], sw - 60)});
 		int y = sh - 64 - lines.size() * 13;
 		for (String[] l : lines) {
 			int tw = g.width(l[1]) + 22, x = (sw - tw) / 2;
@@ -180,6 +191,8 @@ public final class Hud {
 		boolean flowOn = net.vowkeeper.core.Pomodoro.flow(pomo);
 		Ledger.FlowTask flowCur = flowOn ? ClientState.flowCurrent() : null;
 		if (flowCur != null) lines++;
+		java.util.List<String[]> timers = timerRows(L);
+		lines += timers.size();
 		int bh = 22 + (lines - 1) * 11 + 3;
 		int[] at = place(cfg, mc, sw, sh, bw, bh);
 		int x = at[0], top = at[1];
@@ -217,7 +230,7 @@ public final class Hud {
 		if (pomoOn) {
 			boolean work = "work".equals(pomo.phase);
 			String label = work ? (flowOn ? "Flow " : "Session ") + (pomo.done + 1) + "/" + pomo.planned : "long".equals(pomo.phase) ? "Long break" : "Break";
-			g.item(flowOn ? "vowkeeper:flow_glass" : "vowkeeper:potato_timer", x + 3f, ry - 1f, 9);
+			g.item("vowkeeper:potato_timer", x + 3f, ry - 1f, 9);
 			g.text(label, x + 15, ry, work ? GREEN : BLUE);
 			g.textRight(net.vowkeeper.core.Pomodoro.clock(pomo.phaseEnd - now), x + bw - 4, ry, work ? GOLD : BLUE, true);
 			ry += 11;
@@ -225,6 +238,15 @@ public final class Hud {
 				g.text(g.fit("> " + flowCur.title, bw - 8), x + 4, ry, PARCH);
 				ry += 11;
 			}
+		}
+		for (String[] t : timers) {
+			// habit timer, play time, Kwezt: moved with the panel
+			int c = (int) Long.parseLong(t[3], 16);
+			int cw = t[2].isEmpty() ? 0 : g.width(t[2]) + 6;
+			g.item(t[0], x + 3f, ry - 1f, 9);
+			g.text(g.fit(t[1], bw - 18 - cw), x + 15, ry, c);
+			if (!t[2].isEmpty()) g.textRight(t[2], x + bw - 4, ry, c, true);
+			ry += 11;
 		}
 		if (call != null) {
 			// a habit call: do it within the window for the bonus

@@ -10,6 +10,10 @@ Ready-made jars are on the repository's **Releases** page (on GitHub: the reposi
 
 Every push to `main` is built and tested by GitHub Actions (`.github/workflows/build.yml`). When `mod_version` in `gradle.properties` changes, a release `vX.Y.Z` is published automatically with the jar, using that version's "What's new" section below as its notes.
 
+## What's new in 1.12.1
+
+- The timers (habit timer, play time, Kwezt) are part of the status panel now, so they move with it when you place it (Setup: "Place it anywhere"). With the panel hidden they still show above the hotbar.
+
 ## What's new in 1.12.0
 
 - **Kwezt link.** If you also use the Kwezt app (the stand-alone task and habit app), boons you buy in Kwezt's shop under "In your games" now arrive in Minecraft: 5 diamonds, 16 iron ingots, 16 bread, 32 torches, a golden apple, 16 bottles o' enchanting, or full health and food. They come within a few seconds in a single-player world, with a toast, a chime and a chat line, and each boon is given exactly once.

@@ -92,4 +92,7 @@ D = {
 "You played as long as you meant to, and stopped.": "Du hast so lange gespielt, wie du wolltest, und aufgehört.",
 "Setup tab, \"Ask how long I'll play\" (off by default)…": "Reiter Setup, \"Fragen, wie lange ich spiele\" (anfangs aus). Wenn du eine Welt betrittst, fragt es, wie lange du spielen willst; die Statuszeile zählt herunter, ein Klang kommt 5 Minuten vor dem Ende und wenn die Zeit um ist. Geh rechtzeitig (mindestens die Hälfte gespielt, höchstens 5 Minuten darüber) für +6 Gunst, einmal am Tag.",
 "A pasted token is kept encrypted, for this computer only ({0}), so a game folder synced between computers keeps each computer's own token and no other computer can read it.": "Ein eingefügter Token wird verschlüsselt und nur für diesen Computer gespeichert ({0}), so behält ein zwischen Computern synchronisierter Spielordner den eigenen Token jedes Computers, und kein anderer Computer kann ihn lesen.",
+"Timing {0}  {1} %": "Stoppe {0}  {1} %",
+"Play time left": "Spielzeit übrig",
+"Play time is up: time to leave": "Spielzeit um: Zeit zu gehen",
 }

@@ -780,7 +780,9 @@
 "Play for {0}.": "{0} spielen.",
 "Play time": "Spielzeit",
 "Play time is up: leave within {0} min to keep your word": "Spielzeit um: geh innerhalb von {0} Min., um dein Wort zu halten",
+"Play time is up: time to leave": "Spielzeit um: Zeit zu gehen",
 "Play time kept": "Spielzeit eingehalten",
+"Play time left": "Spielzeit übrig",
 "Play time left: {0}": "Spielzeit übrig: {0}",
 "Plays a sample 'vow kept' reveal (pays nothing).": "Spielt eine Beispiel-Enthüllung „Schwur gehalten“ ab (zahlt nichts).",
 "Potato Timer": "Kartoffel-Timer",
@@ -1110,6 +1112,7 @@
 "Timer cancelled: {0}": "Timer abgebrochen: {0}",
 "Times": "Mal",
 "Timing a habit (\"proportional\" in its name) pauses the game, so nothing happens while you're away. Resuming the game stops the timer and counts the time. Off, or on a server: the game keeps running and you stop the timer with the Potato Timer.": "Das Stoppen einer Gewohnheit (\"proportional\" im Namen) pausiert das Spiel, damit nichts passiert, während du weg bist. Weiterspielen stoppt den Timer und zählt die Zeit. Aus oder auf einem Server: Das Spiel läuft weiter, und du beendest den Timer mit dem Kartoffel-Timer.",
+"Timing {0}  {1} %": "Stoppe {0}  {1} %",
 "Timing {0}: {1} ({2} %)  -  right-click the Potato Timer to stop": "Stoppe {0}: {1} ({2} %)  -  Rechtsklick mit dem Kartoffel-Timer beendet",
 "Timing: {0} (usually {1})": "Stoppe: {0} (sonst {1})",
 "Today": "Heute",
@@ -1425,8 +1428,5 @@
 "{0}: {1} timed. Open your Vowbook for the reward.": "{0}: {1} gestoppt. Öffne dein Schwurbuch für die Belohnung.",
 "{0}d": "{0}T",
 "{0}d {1}h": "{0}T {1}h",
-"{0}h {1}m": "{0}h {1}m",
-"Kwezt boon: {0}": "Kwezt-Gabe: {0}",
-"Show Kwezt status": "Kwezt-Status zeigen",
-"If you use the Kwezt app: a line above the hotbar with your Kwezt Favor, Debt, level, buffs and next quest, while Kwezt runs on this computer. Kwezt shop boons (diamonds, food, full health...) arrive in single-player worlds either way. Kwezt's numbers are separate from Vowkeeper's.": "Wenn du die Kwezt-App nutzt: eine Zeile über der Schnellleiste mit deiner Kwezt-Gunst, Schuld, Stufe, Boni und der nächsten Aufgabe, solange Kwezt auf diesem Computer läuft. Gaben aus dem Kwezt-Laden (Diamanten, Essen, volle Gesundheit...) kommen in Einzelspielerwelten so oder so an. Kwezts Zahlen sind von Vowkeepers getrennt."
+"{0}h {1}m": "{0}h {1}m"
 }
