@@ -42,6 +42,26 @@ jobs:
           name: vowkeeper-${{ steps.version.outputs.version }}
           path: build/libs/vowkeeper-${{ steps.version.outputs.version }}.jar
 
+      - name: Update check (a real server loads an existing world and a fresh one)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p sc/old sc/new
+          find build/libs -name 'vowkeeper-*.jar' ! -name '*-sources.jar' -exec cp {} sc/new/ \;
+          # The Veiled, as players have it, goes on both sides; the previous Vowkeeper release is the "old" one
+          VEILED=$(gh api repos/TripleStandart/Vowkeeper---The-Veiled/releases/latest -q '.assets[] | select(.name|endswith(".jar")) | .browser_download_url' 2>/dev/null | head -1)
+          if [ -n "$VEILED" ]; then curl -sfL -o sc/new/veiled.jar "$VEILED" && cp sc/new/veiled.jar sc/old/; fi
+          PREV=$(gh api repos/TripleStandart/Vowkeeper/releases/latest -q '.assets[] | select(.name|endswith(".jar")) | .browser_download_url' 2>/dev/null | head -1)
+          if [ -n "$PREV" ]; then curl -sfL -o sc/old/vowkeeper-prev.jar "$PREV"; fi
+          tools/server-check.sh sc/old sc/new
+
+      - name: Keep the server logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: server-check-logs
+          path: server-check-logs/
+
       - name: Publish a release for a new version
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
