@@ -22,7 +22,8 @@ start() { # $1 = jar dir, $2 = world name, $3 = label
 	cp "$1"/*.jar mods/ 2>/dev/null || true
 	printf 'online-mode=false\nlevel-seed=1\nlevel-name=%s\n' "$2" > server.properties
 	rm -f logs/latest.log
-	(for i in $(seq 1 300); do sleep 1; if grep -q 'Done (' logs/latest.log 2>/dev/null; then sleep 3; echo stop; break; fi; done) \
+	(for i in $(seq 1 300); do sleep 1; if grep -q 'Done (' logs/latest.log 2>/dev/null; then sleep 3; echo stop; break; fi
+		if grep -qE 'Failed to load registries|Failed to start the minecraft server|Encountered an unexpected exception' logs/latest.log 2>/dev/null; then sleep 2; pkill -f 'server.jar nogui'; break; fi; done) \
 		| timeout 420 java -Xmx3G -jar server.jar nogui > "console-$3.txt" 2>&1
 	echo "===== $3: $(ls mods | tr '\n' ' ')"
 	if grep -q 'Done (' "console-$3.txt"; then echo "OK: world loads"; return 0; fi
