@@ -56,4 +56,6 @@ jobs:
           grep -q 'Done (' latest-2.log && echo "RESULT: world loads" || { echo "RESULT: world does NOT load"; exit 1; }
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: logs-${{ matrix.name }}, path: srv/*.txt }
+        with:
+          name: logs-${{ matrix.name }}
+          path: srv/*.txt
