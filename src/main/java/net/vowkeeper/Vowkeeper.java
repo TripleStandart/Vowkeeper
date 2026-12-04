@@ -36,9 +36,10 @@ public class Vowkeeper implements ModInitializer {
 				catch (Exception e) { LOG.error("Vowkeeper action {} failed", payload.action(), e); }
 			}));
 
-		ServerLifecycleEvents.SERVER_STARTED.register(s -> ServerState.server = s);
+		ServerLifecycleEvents.SERVER_STARTED.register(s -> { ServerState.server = s; KweztLink.onStart(); });
 		ServerLifecycleEvents.SERVER_STOPPING.register(s -> ServerState.onStop());
 		ServerTickEvents.END_SERVER_TICK.register(ServerState::onServerTick);
+		ServerTickEvents.END_SERVER_TICK.register(KweztLink::onServerTick); // boons from the Kwezt app
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, s) -> ServerState.onJoin(handler.getPlayer()));
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, s) -> ServerState.onLeave(handler.getPlayer()));
 

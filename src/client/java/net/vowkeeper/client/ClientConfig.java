@@ -38,6 +38,8 @@ public class ClientConfig {
 	public boolean sessionAsk = false;
 	public int sessionMin = 60;
 	public boolean sessionWarn = true;
+	/** the Kwezt line above the hotbar (only shown while the Kwezt app's helper runs on this computer) */
+	public boolean kweztHud = true;
 
 	private static ClientConfig instance;
 

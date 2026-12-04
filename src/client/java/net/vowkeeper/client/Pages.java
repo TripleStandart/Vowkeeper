@@ -1348,6 +1348,10 @@ final class Pages {
 			cfg.sessionAsk ? "On" : "Off", () -> { cfg.sessionAsk = !cfg.sessionAsk; cfg.save(); });
 		if (cfg.sessionAsk) y = option(s, g, x, y, w, "Warn 5 minutes before the end", "A card and a chime when 5 minutes of your play time are left.",
 			cfg.sessionWarn ? "On" : "Off", () -> { cfg.sessionWarn = !cfg.sessionWarn; cfg.save(); });
+		y = option(s, g, x, y, w, "Show Kwezt status",
+			"If you use the Kwezt app: a line above the hotbar with your Kwezt Favor, Debt, level, buffs and next quest, while Kwezt runs on this computer. "
+				+ "Kwezt shop boons (diamonds, food, full health...) arrive in single-player worlds either way. Kwezt's numbers are separate from Vowkeeper's.",
+			cfg.kweztHud ? "On" : "Off", () -> { cfg.kweztHud = !cfg.kweztHud; cfg.save(); });
 		if (L != null) {
 			View av = ClientState.view;
 			String acc = VowbookScreen.access();
@@ -1436,6 +1440,7 @@ final class Pages {
 		{"The Potato Timer", "One item for all timers. Right click: the Potato Timer (focus sessions with breaks), or stop a habit being timed. Left click: the Task Flow (several tasks in a row). Its Timer page also times habits. An old Flow Glass turns into a Potato Timer when you use it."},
 		{"How Vowkeeper opens", "Setup tab, \"How Vowkeeper opens\". Relaxed: any way (K, /vow, the items, the altar). Slightly immersive: only the Vowbook, the Vow Altar and the Potato Timer open it. Fully immersive: each item opens only its own part: the Vowbook for vows, habits, rating questions, progress, the ledger and settings; the Vow Altar for the shop and Loot Caches; the Potato Timer for all timers. Rewards show wherever you open it. Lost an item? All three can be crafted. \"/vow access relaxed\" always switches back. A server can set it for everyone (accessMode in vowkeeper-server.json)."},
 		{"Play time", "Setup tab, \"Ask how long I'll play\" (off by default). When you join a world it asks how long you want to play; the status line counts down, a chime comes 5 minutes before the end and when time is up. Leave on time (at least half of it played, at most 5 minutes over) for +6 Favor, once a day."},
+		{"Kwezt", "Kwezt is a stand-alone app for your tasks and habits with its own Favor, Debt and shop. With its helper running (kwezt-games start) and the Minecraft bridge added (kwezt-games bridge add minecraft), boons you buy in Kwezt's shop under \"In your games\" arrive in your single-player world within a few seconds: a toast, a chime and the items in your inventory (or at your feet when it's full). Each boon is given once. A line above the hotbar shows Kwezt's numbers (Setup: \"Show Kwezt status\"). Nothing you do in Minecraft earns Kwezt Favor, and Vowkeeper's own Favor and shop stay separate. The files live in the kwezt folder next to your mods folder."},
 		{"Your own wares", "In a singleplayer or LAN world you can sell any item at the Vow Altar, also items from other mods: select it in your hotbar, open the Altar tab, set an amount and a price, and click Add. The list is saved in config/vowkeeper-wares.json."},
 		{"Bonuses", "Streak: +5 % per day. Combo: the 2nd to 5th task of a day pays x1.1 to x1.4 (+1 step on a perfect habit day). Early bird: x1.2 when done a day before the deadline. Bounty: x2 and a Boon. Fortune's day: x1.5 for one project. Every reward rolls 90-120 %, and 10 % are Lucky (x2)."},
 		{"Debt and the Collector", "Restless (1+), Unsettled (50+) and Haunted (150+) bring hunger, fewer Loot Caches, a greyer world and, when Haunted, night raids and the Collector's Hound. Taken items wait in the vault for 72 hours: finish the task late or pay the ransom to get them back. Hiding valuables after the warning adds Debt. A Ward turns the Collector away once."},
